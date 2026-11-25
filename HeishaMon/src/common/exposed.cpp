@@ -43,6 +43,9 @@ int8_t check_is_number(const char *str) {
 }
 
 uint8_t exposed_parse(const char *str, int *i, float *f) {
+  if (str != NULL && str[0] == '\0') {
+    return VNULL;  // an empty message: no value, as an empty retained payload means
+  }
   if (str == NULL || check_is_number(str) != 0) {
     return 0;
   }
@@ -84,17 +87,22 @@ uint8_t exposed_changed(uint8_t oldtype, int oldi, float oldf, const char *olds,
 
 int exposed_format(uint8_t type, int i, float f, const char *s, char *buf, size_t size) {
   int n = -1;
+  if (size == 0) {
+    return -1;
+  }
+  buf[0] = '\0';
   switch (type) {
     case VINTEGER:
       n = snprintf(buf, size, "%d", i);
       break;
     case VFLOAT:
-      n = snprintf(buf, size, "%g", (double)f);
+      n = isfinite(f) ? snprintf(buf, size, "%g", (double)f) : 0;  // NaN and inf are no value
       break;
     case VCHAR:
-      if (s != NULL) {
-        n = snprintf(buf, size, "%s", s);
-      }
+      n = s != NULL ? snprintf(buf, size, "%s", s) : 0;
+      break;
+    case VNULL:
+      n = 0;
       break;
     default:
       break;

@@ -13,3 +13,15 @@ on @Main_Outlet_Temp then
       !raised = 0;
    end
 end
+
+on @Main_Inlet_Temp then
+   if @Main_Inlet_Temp > 40 then
+      !label = 'hot';
+   else
+      if @Main_Inlet_Temp > 20 then
+         !label = '';
+      else
+         !label = NULL;
+      end
+   end
+end

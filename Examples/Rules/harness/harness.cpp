@@ -27,8 +27,10 @@
  *   publish               publish the changed !globals, as the firmware's loop does
  *   republish             mark all !globals for publishing (MQTT reconnect, periodic resend)
  *   expectpub <name> <v>  assert the oldest unchecked publish on rules/write/<name>
+ *                         (no <v>: an empty payload, which clears the retained value)
  *   expectnopub           assert there are no unchecked publishes
  *   write <name> <val>    MQTT write on rules/read/<name>: only an existing numeric !name
+ *                         (no <val>: an empty message, which sets NULL)
  *   note <text>           print a marker line
  *
  * Timer semantics mirror src/common/timerqueue.cpp: re-arming a pending
@@ -374,7 +376,7 @@ static void write_exposed(const char *name, const char *payload) {
   it->second.i = type == VINTEGER ? i : 0;
   it->second.f = type == VFLOAT ? f : 0;
   it->second.changed = 1;
-  printf("[t=%.0f] WRITE !%s = %s\n", vclock, name, payload);
+  printf("[t=%.0f] WRITE !%s = %s\n", vclock, name, type == VNULL ? "NULL" : payload);
 }
 
 /* ---------- parse + run ---------- */

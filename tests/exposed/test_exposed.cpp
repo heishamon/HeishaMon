@@ -31,7 +31,7 @@ static void test_parse() {
   CHECK(exposed_parse("-0.5", &i, &f) == VFLOAT && f == -0.5f);
   CHECK(exposed_parse("27.25", &i, &f) == VFLOAT && f == 27.25f);
   CHECK(exposed_parse("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);  // beyond int: float
-  CHECK(exposed_parse("", &i, &f) == 0);
+  CHECK(exposed_parse("", &i, &f) == VNULL);  // an empty message sets NULL
   CHECK(exposed_parse("-", &i, &f) == 0);
   CHECK(exposed_parse("on", &i, &f) == 0);
   CHECK(exposed_parse("1,5", &i, &f) == 0);
@@ -62,8 +62,12 @@ static void test_format() {
   CHECK(exposed_format(VFLOAT, 0, 27.25f, NULL, buf, sizeof(buf)) == 5 && strcmp(buf, "27.25") == 0);
   CHECK(exposed_format(VFLOAT, 0, 0.1f, NULL, buf, sizeof(buf)) == 3 && strcmp(buf, "0.1") == 0);
   CHECK(exposed_format(VCHAR, 0, 0, "heat", buf, sizeof(buf)) == 4 && strcmp(buf, "heat") == 0);
-  CHECK(exposed_format(VNULL, 0, 0, NULL, buf, sizeof(buf)) == -1);
-  CHECK(exposed_format(VCHAR, 0, 0, NULL, buf, sizeof(buf)) == -1);
+  // NULL, empty text and NaN/inf publish an empty payload, which clears the retained message
+  CHECK(exposed_format(VNULL, 0, 0, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
+  CHECK(exposed_format(VCHAR, 0, 0, "", buf, sizeof(buf)) == 0 && buf[0] == '\0');
+  CHECK(exposed_format(VCHAR, 0, 0, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
+  CHECK(exposed_format(VFLOAT, 0, NAN, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
+  CHECK(exposed_format(VFLOAT, 0, -INFINITY, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
   // a value that does not fit is not published truncated
   CHECK(exposed_format(VCHAR, 0, 0, "0123456789", buf, 8) == -1);
 }

@@ -810,7 +810,7 @@ void rules_publish_exposed(void) {
     }
     char value[64];
     if(exposed_format(array->type, array->val.i, array->val.f, array->type == VCHAR ? array->val.s : NULL, value, sizeof(value)) < 0) {
-      array->changed = 0; // NULL or too long: nothing to publish
+      array->changed = 0; // too long: nothing to publish (NULL publishes an empty payload, which clears it)
       continue;
     }
     if(!mqttPublishRulesValue(&array->key[1], value)) {
@@ -842,13 +842,15 @@ int8_t rules_set_exposed(const char *name, const char *payload) {
       array->val.i = i;
     } else if(type == VFLOAT) {
       array->val.f = f;
+    } else if(type == VNULL) {
+      array->val.n = NULL; // an empty message
     } else {
       logprintf_P(F("rules: !%s not set from MQTT, '%s' is no number"), name, payload);
       return -1;
     }
     array->type = type;
     array->changed = 1; // publish it back as confirmation
-    logprintf_P(F("rules: !%s set to %s from MQTT"), name, payload);
+    logprintf_P(F("rules: !%s set to %s from MQTT"), name, type == VNULL ? "NULL" : payload);
     return 0;
   }
   logprintf_P(F("rules: !%s not set from MQTT, no such variable"), name);
