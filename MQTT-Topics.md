@@ -35,6 +35,19 @@ This reports loaded rules, not whether a rule is executing at that instant. `0` 
 
 Ruleset validation does not publish execution events. A returned error is reported for the outer invocation; a helper that fails before returning successfully has no separate completion event. A crash cannot produce a completion event. Events use MQTT QoS 0, are sent only while connected, and are neither queued nor replayed after reconnecting. Boot events may therefore be absent if MQTT is not connected yet. Every execution can produce traffic, including frequent timer/topic handlers and their helper calls.
 
+## Exposed Rules Globals:
+
+Topic | Response/Description
+--- | ---
+rules/write/`<name>` | Read-only, retained: the latest value of the exposed global `!<name>` in the ruleset.
+rules/read/`<name>` | Write: sets the existing exposed global `!<name>` to a number.
+
+The full topics are `<base>/rules/write/<name>` and `<base>/rules/read/<name>`, for example `panasonic_heat_pump/rules/write/maxTemp` for `!maxTemp`. The name is matched exactly, as written in the ruleset.
+
+`rules/write/<name>` is published when the value changes (an assignment of the same value publishes nothing), on MQTT connection/reconnection and at the configured full-data resend interval (`updateAllTime`). Integers are published as `12`, floats as `27.25` (`%g`, 6 significant digits), text as is; a global set to `NULL` is not published. On the ESP8266 a value is only published when it fits in the TCP send buffer, so a slow connection never blocks the main loop; otherwise it is sent on a later loop. Only the latest value is sent: this is a value, not a queue. Retained values are never cleared: an exposed global you remove from the ruleset stays on the broker until you clear it, for example with `mosquitto_pub -r -n -t <base>/rules/write/<name>`.
+
+`rules/read/<name>` accepts a decimal number (`35`, `-2`, `32.5`): a whole number becomes an integer, otherwise a float. It only sets a global the ruleset has already assigned (for example in `System#Boot`); unknown names, `#` globals, globals holding text and payloads that are no number are ignored and logged. The new value is published back on `rules/write/<name>` as confirmation. Rules see the new value from their next run; a write does not trigger a rule. Publish it without retain: a retained write would be applied again on every reconnect, and is ignored after a reboot until the ruleset has assigned the global again.
+
 ## Log Topic:
 
 ID | Topic | Response

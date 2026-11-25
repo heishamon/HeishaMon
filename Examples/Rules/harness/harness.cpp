@@ -23,7 +23,12 @@
  *                         mapped read-back topics update and fire events
  *   expectcmd <Cmd> <val> assert the oldest unchecked emitted command
  *   expectnone            assert there are no unchecked emitted commands
- *   vars                  dump persistent # globals
+ *   vars                  dump persistent # and ! globals
+ *   publish               publish the changed !globals, as the firmware's loop does
+ *   republish             mark all !globals for publishing (MQTT reconnect, periodic resend)
+ *   expectpub <name> <v>  assert the oldest unchecked publish on rules/write/<name>
+ *   expectnopub           assert there are no unchecked publishes
+ *   write <name> <val>    MQTT write on rules/read/<name>: only an existing numeric !name
  *   note <text>           print a marker line
  *
  * Timer semantics mirror src/common/timerqueue.cpp: re-arming a pending
@@ -47,6 +52,7 @@
 #include "src/rules/rules.h"
 #include "src/common/mem.h"
 #include "src/common/strnicmp.h"
+#include "src/common/exposed.h"
 
 #include "valid_names.h"
 
@@ -133,9 +139,10 @@ static unsigned char *mempool = NULL;
 struct Value {
   uint8_t type; /* VINTEGER, VFLOAT, VCHAR, VNULL */
   int i; float f; std::string s;
+  uint8_t changed = 0; /* !name: not yet published */
 };
 
-static std::map<std::string, Value> global_vars;                     /* # */
+static std::map<std::string, Value> global_vars;                     /* # and ! */
 static std::map<rules_t *, std::map<std::string, Value>> local_vars; /* $ per block */
 static std::map<std::string, std::string> topic_values;              /* @ read-back, key lowercased */
 
@@ -159,6 +166,10 @@ static std::vector<PumpWrite> pending_pump_writes;
 static std::deque<PumpWrite> unchecked_cmds;
 static int used_expect = 0;
 
+/* publishes of !globals on rules/write/<name> awaiting expectpub/expectnopub checks */
+static std::deque<PumpWrite> unchecked_pubs;
+static int used_expectpub = 0;
+
 static std::string lc(const std::string &s) {
   std::string r = s;
   std::transform(r.begin(), r.end(), r.begin(), ::tolower);
@@ -181,8 +192,8 @@ static int8_t is_variable_cb(char *text, uint16_t size) {
     return 24;
   } else if(strncmp(text, "s0#", 3) == 0) {
     return size;
-  } else if(text[0] == '$' || text[0] == '#' || text[0] == '@' || text[0] == '%' || text[0] == '?') {
-    /* like the device glue: $/#/% names are alnum only (no underscores) */
+  } else if(text[0] == '$' || text[0] == '#' || text[0] == '!' || text[0] == '@' || text[0] == '%' || text[0] == '?') {
+    /* like the device glue: $/#/!/% names are alnum only (no underscores) */
     while(isalnum((unsigned char)text[i])) i++;
     if(text[0] == '%') {
       if(size == 5 && strncasecmp(&text[1], "hour", 4) == 0) return 5;
@@ -229,17 +240,6 @@ static int8_t event_cb(struct rules_t *obj, char *name) {
 
 static void rule_done_cb(struct rules_t *obj) { }
 
-static int8_t check_is_number(const char *str) {
-  size_t len = strlen(str), nrdot = 0;
-  if(len == 0) return -1;
-  if(str[0] != '-' && !isdigit((unsigned char)str[0])) return -1;
-  for(size_t pos = 1; pos < len; pos++) {
-    if(str[pos] == '.') { if(++nrdot > 1) return -1; }
-    else if(!isdigit((unsigned char)str[pos])) return -1;
-  }
-  return 0;
-}
-
 static void push_topic_str(const char *str) {
   if(strlen(str) == 0) { rules_pushnil(); return; }
   if(check_is_number(str) == 0) {
@@ -275,7 +275,7 @@ static int8_t vm_value_get(struct rules_t *obj) {
   }
   std::map<std::string, Value> *table = NULL;
   if(key[0] == '$') table = &local_vars[obj];
-  else if(key[0] == '#') table = &global_vars;
+  else if(key[0] == '#' || key[0] == '!') table = &global_vars;
   if(table == NULL) { rules_pushnil(); return 0; }
 
   auto it = table->find(key);
@@ -315,7 +315,7 @@ static int8_t vm_value_set(struct rules_t *obj) {
 
   std::map<std::string, Value> *table = NULL;
   if(key[0] == '$') table = &local_vars[obj];
-  else if(key[0] == '#') table = &global_vars;
+  else if(key[0] == '#' || key[0] == '!') table = &global_vars;
   if(table == NULL) return 0;
 
   Value v; v.type = type; v.i = 0; v.f = 0;
@@ -324,8 +324,57 @@ static int8_t vm_value_set(struct rules_t *obj) {
     case VFLOAT:   v.f = rules_tofloat(-1); break;
     case VCHAR:    v.s = rules_tostring(-1); break;
   }
+  if(key[0] == '!') {
+    /* as HeishaMon/rules.cpp: a changed !name waits for the next publish */
+    auto old = table->find(key);
+    if(old == table->end()) {
+      v.changed = 1;
+    } else {
+      const Value &o = old->second;
+      v.changed = o.changed || exposed_changed(o.type, o.i, o.f, o.type == VCHAR ? o.s.c_str() : NULL,
+                                               v.type, v.i, v.f, v.type == VCHAR ? v.s.c_str() : NULL);
+    }
+  }
   (*table)[key] = v;
   return 0;
+}
+
+/* the firmware's rules_publish_exposed(): every changed !name, in table order */
+static void publish_exposed(void) {
+  for(auto &kv : global_vars) {
+    if(kv.first[0] != '!' || !kv.second.changed) continue;
+    kv.second.changed = 0;
+    char value[64];
+    const Value &v = kv.second;
+    if(exposed_format(v.type, v.i, v.f, v.type == VCHAR ? v.s.c_str() : NULL, value, sizeof(value)) < 0) continue;
+    printf("[t=%.0f] PUB rules/write/%s = %s\n", vclock, &kv.first[1], value);
+    unchecked_pubs.push_back({ &kv.first[1], value });
+  }
+}
+
+/* the firmware's rules_set_exposed(): MQTT rules/read/<name> */
+static void write_exposed(const char *name, const char *payload) {
+  auto it = global_vars.find(std::string("!") + name);
+  if(it == global_vars.end()) {
+    printf("[t=%.0f] WRITE !%s ignored: no such variable\n", vclock, name);
+    return;
+  }
+  if(it->second.type == VCHAR) {
+    printf("[t=%.0f] WRITE !%s ignored: holds text\n", vclock, name);
+    return;
+  }
+  int i = 0;
+  float f = 0;
+  uint8_t type = exposed_parse(payload, &i, &f);
+  if(type == 0) {
+    printf("[t=%.0f] WRITE !%s ignored: '%s' is no number\n", vclock, name, payload);
+    return;
+  }
+  it->second.type = type;
+  it->second.i = type == VINTEGER ? i : 0;
+  it->second.f = type == VFLOAT ? f : 0;
+  it->second.changed = 1;
+  printf("[t=%.0f] WRITE !%s = %s\n", vclock, name, payload);
 }
 
 /* ---------- parse + run ---------- */
@@ -521,6 +570,30 @@ int main(int argc, char **argv) {
                     got.cmd.c_str(), got.payload.c_str());
       }
       printf("[t=%.0f] OK no commands\n", vclock);
+    } else if(strcmp(cmd, "publish") == 0) {
+      publish_exposed();
+    } else if(strcmp(cmd, "republish") == 0) {
+      for(auto &kv : global_vars) if(kv.first[0] == '!') kv.second.changed = 1;
+    } else if(strcmp(cmd, "write") == 0) {
+      write_exposed(a1, a2);
+    } else if(strcmp(cmd, "expectpub") == 0) {
+      used_expectpub = 1;
+      if(unchecked_pubs.empty()) {
+        return fail("expected PUB %s = %s but nothing was published", a1, a2);
+      }
+      PumpWrite got = unchecked_pubs.front();
+      unchecked_pubs.pop_front();
+      if(got.cmd != a1 || got.payload != a2) {
+        return fail("expected PUB %s = %s but got PUB %s = %s", a1, a2, got.cmd.c_str(), got.payload.c_str());
+      }
+      printf("[t=%.0f] OK PUB %s = %s\n", vclock, a1, a2);
+    } else if(strcmp(cmd, "expectnopub") == 0) {
+      used_expectpub = 1;
+      if(!unchecked_pubs.empty()) {
+        PumpWrite got = unchecked_pubs.front();
+        return fail("expected no publishes but got PUB %s = %s", got.cmd.c_str(), got.payload.c_str());
+      }
+      printf("[t=%.0f] OK no publishes\n", vclock);
     } else if(strcmp(cmd, "vars") == 0) {
       dump_vars();
     } else if(strcmp(cmd, "note") == 0) {
@@ -535,6 +608,11 @@ int main(int argc, char **argv) {
   if(used_expect && !unchecked_cmds.empty()) {
     PumpWrite got = unchecked_cmds.front();
     return fail("scenario ended with unchecked CMD %s = %s (add expectcmd/expectnone)",
+                got.cmd.c_str(), got.payload.c_str());
+  }
+  if(used_expectpub && !unchecked_pubs.empty()) {
+    PumpWrite got = unchecked_pubs.front();
+    return fail("scenario ended with unchecked PUB %s = %s (add expectpub/expectnopub)",
                 got.cmd.c_str(), got.payload.c_str());
   }
   printf("DONE t=%.0f\n", vclock);

@@ -44,6 +44,7 @@
 #include "decode.h"
 #include "commands.h"
 #include "rules.h"
+#include "src/common/exposed.h"
 #include "version.h"
 #ifdef ESP32
 #include "HeishaModbusServer.h"
@@ -478,6 +479,29 @@ void publishRuleExecution(const char *name, uint32_t id, int result, uint32_t du
   mqtt_client.publish(topic, payload, false);
 }
 
+// One exposed rules global (!name) on <base>/rules/write/<name>, retained. False when it was not sent:
+// not connected, or (ESP8266) no room in the TCP send buffer, where a publish would block up to 5 s.
+bool mqttPublishRulesValue(const char *name, const char *value) {
+  if (!mqtt_client.connected()) return false;
+  char topic[256];
+  int len = snprintf_P(topic, sizeof(topic), PSTR("%s/%s/%s"), heishamonSettings.mqtt_topic_base, mqtt_topic_rules_write, name);
+  if (len <= 0 || len >= (int)sizeof(topic)) return true; // can never be published: drop it
+#ifdef ESP8266
+  if ((size_t)mqtt_wifi_client.availableForWrite() < mqtt_publish_size(len, strlen(value))) return false;
+#endif
+  return mqtt_client.publish(topic, value, true);
+}
+
+// Every loop: publish the exposed globals that changed; all of them every updateAllTime seconds.
+void publishRulesValues() {
+  static unsigned long lastAll = 0;
+  if ((unsigned long)(millis() - lastAll) >= heishamonSettings.updateAllTime * 1000UL) {
+    lastAll = millis();
+    rules_mark_exposed();
+  }
+  rules_publish_exposed();
+}
+
 void publishRulesState(bool force) {
   static int reported = -1;
   static unsigned long lastPublish = 0;
@@ -549,6 +573,9 @@ void mqtt_reconnect()
       }
       sprintf(topic, "%s/%s/#", heishamonSettings.mqtt_topic_base, mqtt_topic_commands);
       mqtt_client.subscribe(topic);
+      sprintf(topic, "%s/%s/#", heishamonSettings.mqtt_topic_base, mqtt_topic_rules_read);
+      mqtt_client.subscribe(topic);
+      rules_mark_exposed(); // publish all exposed globals again after a (re)connect
       sprintf(topic, "%s/%s/#", heishamonSettings.mqtt_topic_base, mqtt_topic_gpio);
       mqtt_client.subscribe(topic);
       gpioMqttConnected(mqttReconnects == 1); // publish all GPIO states, and on the first connect restore the outputs from their retained states first
@@ -1104,6 +1131,8 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length) {
       decode_heatpump_data(msg, actData, mqtt_client, log_message, heishamonSettings.mqtt_topic_base, heishamonSettings.updateAllTime);
       memcpy(actData, msg, DATASIZE);
 #endif
+    } else if (strncmp(topic_command, mqtt_topic_rules_read, strlen(mqtt_topic_rules_read)) == 0 && topic_command[strlen(mqtt_topic_rules_read)] == '/') {
+      rules_set_exposed(topic_command + strlen(mqtt_topic_rules_read) + 1, msg); // rules/read/<name> sets an existing !name
     } else if (strncmp(topic_command, mqtt_topic_opentherm_read, strlen(mqtt_topic_opentherm_read)) == 0)  {
       char* topic_otcommand = topic_command + strlen(mqtt_topic_opentherm_read) + 1; //strip the opentherm subtopic from the topic
       mqttOTCallback(topic_otcommand, msg);
@@ -2439,6 +2468,7 @@ void loop() {
 
   timerqueue_update();
   publishRulesState(false);
+  publishRulesValues();
   publishGPIOStates(mqtt_client, heishamonSettings.gpioSettings, heishamonSettings.mqtt_topic_base, heishamonSettings.opentherm, heishamonSettings.listenonly, heishamonSettings.updateAllTime); // after the rules timers, so rule changes are published in the same loop
   #ifdef ESP32
   delay(1); // to keep watchdog happy

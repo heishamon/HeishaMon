@@ -1,0 +1,15 @@
+on System#Boot then
+   !maxTemp = 30;
+   !raised = 0;
+   #count = 0;
+end
+
+on @Main_Outlet_Temp then
+   #count = #count + 1;
+   if @Main_Outlet_Temp > !maxTemp then
+      !raised = 1;
+      @SetZ1HeatRequestTemperature = 2;
+   else
+      !raised = 0;
+   end
+end

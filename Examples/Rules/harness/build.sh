@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build the host-side rules-engine harness.
 # Compiles the real firmware rules engine (HeishaMon/src/rules) for the host
-# and links it with harness.cpp. Requires g++ and python3.
+# and links it with harness.cpp. Requires g++ (or $CXX) and python3.
 set -e
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -30,11 +30,12 @@ with open(out_path, 'w') as out:
 print('valid_names.h: %d names' % len(names))
 EOF
 
-g++ -std=gnu++17 -O1 -g -Wall -I "$DIR/shim" -I "$SRC" -I "$DIR" -include "$DIR/shim/Arduino.h" \
+"${CXX:-g++}" -std=gnu++17 -O1 -g -Wall -I "$DIR/shim" -I "$SRC" -I "$DIR" -include "$DIR/shim/Arduino.h" \
   "$DIR/harness.cpp" \
   "$SRC"/src/rules/rules.cpp "$SRC"/src/rules/function.cpp "$SRC"/src/rules/operator.cpp \
   "$SRC"/src/rules/functions/*.cpp \
   "$SRC"/src/common/mem.cpp "$SRC"/src/common/uint32float.cpp "$SRC"/src/common/strnicmp.cpp \
+  "$SRC"/src/common/exposed.cpp \
   -o "$DIR/harness"
 
 echo "built: $DIR/harness"

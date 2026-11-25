@@ -74,6 +74,9 @@ The ruleset uses the following variable structure:
 - `#`: Globals
 These variables can be accessed throughout the ruleset but have to defined inside a rule block. Don't use globals for all your variables, because it will persistently use memory.
 
+- `!`: Exposed globals
+Globals that are also shared over MQTT. They behave exactly like `#` globals inside the ruleset. When an exposed global changes, its latest value is published retained on `<base>/rules/write/<name>` (the name without `!`); all of them are published again on MQTT (re)connect and at the full-data resend interval. A number published to `<base>/rules/read/<name>` sets an existing exposed global, and the rules see it from their next run. This is a value, not a queue: when it changes twice before it can be published, or is written twice before a rule runs, only the latest value counts. Only globals the ruleset has already assigned can be set from MQTT, and only to a number; text values are published but cannot be set. See the MQTT topics documentation for details.
+
 - `$`: Locals
 These variables live inside a rule block. When a rule block finishes, these variables will be cleaned up, freeing any memory used.
 

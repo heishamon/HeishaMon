@@ -26,5 +26,9 @@ void rules_setup(void);
 void rules_timer_cb(int nr);
 void rules_event_cb(const char *prefix, const char *name);
 void rules_execute(void);
+// exposed globals (!name): mark all for publishing, publish the changed ones that fit, set one from MQTT
+void rules_mark_exposed(void);
+void rules_publish_exposed(void);
+int8_t rules_set_exposed(const char *name, const char *payload);
 
 #endif
