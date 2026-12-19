@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../../HeishaMon/src/common/exposed.h"
+#include "../../HeishaMon/src/common/number.h"
 
 static int failures = 0;
 
@@ -20,6 +21,33 @@ static void test_check_is_number() {
   CHECK(check_is_number("1e3") == -1);
   CHECK(check_is_number(" 1") == -1);
   CHECK(check_is_number("abc") == -1);
+}
+
+static void test_parse_number() {
+  int i = 0;
+  float f = 0;
+  CHECK(parse_number("42", &i, &f) == VINTEGER && i == 42);
+  CHECK(parse_number("-3", &i, &f) == VINTEGER && i == -3);
+  CHECK(parse_number("2.0", &i, &f) == VINTEGER && i == 2);
+  CHECK(parse_number("-0.5", &i, &f) == VFLOAT && f == -0.5f);
+  CHECK(parse_number("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);  // beyond int: float
+  CHECK(parse_number("", &i, &f) == 0);  // no number; what empty means is up to the caller
+  CHECK(parse_number("-", &i, &f) == 0);
+  CHECK(parse_number("-.", &i, &f) == 0);
+  CHECK(parse_number("on", &i, &f) == 0);
+  CHECK(parse_number(NULL, &i, &f) == 0);
+  CHECK(parse_number("1.2.3", &i, &f) == 0);
+  CHECK(parse_number("1e3", &i, &f) == 0);
+  CHECK(parse_number(" 1", &i, &f) == 0);
+  CHECK(parse_number("1-", &i, &f) == 0);
+  CHECK(parse_number("--1", &i, &f) == 0);
+  CHECK(parse_number(".5", &i, &f) == VFLOAT && f == 0.5f);
+  CHECK(parse_number("-.5", &i, &f) == VFLOAT && f == -0.5f);
+  CHECK(parse_number("5.", &i, &f) == VINTEGER && i == 5);
+  CHECK(parse_number("-0", &i, &f) == VINTEGER && i == 0);
+  CHECK(parse_number("2147483647", &i, &f) == VINTEGER && i == 2147483647);
+  CHECK(parse_number("-2147483648", &i, &f) == VINTEGER && i == -2147483647 - 1);
+  CHECK(parse_number("2147483648", &i, &f) == VFLOAT);
 }
 
 static void test_parse() {
@@ -81,6 +109,7 @@ static void test_publish_size() {
 
 int main() {
   test_check_is_number();
+  test_parse_number();
   test_parse();
   test_changed();
   test_format();

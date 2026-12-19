@@ -10,8 +10,6 @@
 
 #include "../rules/rules.h"
 
-// 0 when str is a plain decimal number (optional '-', digits, at most one '.'), else -1
-int8_t check_is_number(const char *str);
 
 // an MQTT payload as a rules value: VINTEGER (integral and within int), VFLOAT, VNULL for an empty
 // payload, or 0 when it is no number

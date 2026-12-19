@@ -21,6 +21,7 @@
 #include "src/common/timerqueue.h"
 #include "src/common/progmem.h"
 #include "src/common/exposed.h"
+#include "src/common/number.h"
 #include "src/rules/rules.h"
 
 #include "dallas.h"
