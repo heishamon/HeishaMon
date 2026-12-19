@@ -1,5 +1,6 @@
-// Host tests for the exposed (!) rules globals helpers: parsing MQTT payloads, change detection,
-// payload formatting and the MQTT packet size used for the send buffer check.
+// Host tests for the exposed (!) rules globals helpers: parsing MQTT payloads,
+// change detection, payload formatting and the MQTT packet size used for the
+// send buffer check.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -9,14 +10,21 @@
 
 static int failures = 0;
 
-#define CHECK(cond) do { if (!(cond)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); failures++; } } while (0)
+#define CHECK(cond)                                                            \
+  do {                                                                         \
+    if (!(cond)) {                                                             \
+      printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                   \
+      failures++;                                                              \
+    }                                                                          \
+  } while (0)
 
 static void test_check_is_number() {
   CHECK(check_is_number("0") == 0);
   CHECK(check_is_number("-12") == 0);
   CHECK(check_is_number("21.5") == 0);
   CHECK(check_is_number("") == -1);
-  CHECK(check_is_number("-") == 0);  // as in 4.4.1: a lone minus passes, exposed_parse refuses it
+  // as in 4.4.1: a lone minus passes, exposed_parse refuses it
+  CHECK(check_is_number("-") == 0);
   CHECK(check_is_number("1.2.3") == -1);
   CHECK(check_is_number("1e3") == -1);
   CHECK(check_is_number(" 1") == -1);
@@ -30,8 +38,10 @@ static void test_parse_number() {
   CHECK(parse_number("-3", &i, &f) == VINTEGER && i == -3);
   CHECK(parse_number("2.0", &i, &f) == VINTEGER && i == 2);
   CHECK(parse_number("-0.5", &i, &f) == VFLOAT && f == -0.5f);
-  CHECK(parse_number("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);  // beyond int: float
-  CHECK(parse_number("", &i, &f) == 0);  // no number; what empty means is up to the caller
+  // beyond int: float
+  CHECK(parse_number("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);
+  // no number; what empty means is up to the caller
+  CHECK(parse_number("", &i, &f) == 0);
   CHECK(parse_number("-", &i, &f) == 0);
   CHECK(parse_number("-.", &i, &f) == 0);
   CHECK(parse_number("on", &i, &f) == 0);
@@ -46,7 +56,8 @@ static void test_parse_number() {
   CHECK(parse_number("5.", &i, &f) == VINTEGER && i == 5);
   CHECK(parse_number("-0", &i, &f) == VINTEGER && i == 0);
   CHECK(parse_number("2147483647", &i, &f) == VINTEGER && i == 2147483647);
-  CHECK(parse_number("-2147483648", &i, &f) == VINTEGER && i == -2147483647 - 1);
+  CHECK(parse_number("-2147483648", &i, &f) == VINTEGER &&
+        i == -2147483647 - 1);
   CHECK(parse_number("2147483648", &i, &f) == VFLOAT);
 }
 
@@ -55,11 +66,14 @@ static void test_parse() {
   float f = 0;
   CHECK(exposed_parse("42", &i, &f) == VINTEGER && i == 42);
   CHECK(exposed_parse("-3", &i, &f) == VINTEGER && i == -3);
-  CHECK(exposed_parse("2.0", &i, &f) == VINTEGER && i == 2);  // integral, as rules read "2.0"
+  // integral, as rules read "2.0"
+  CHECK(exposed_parse("2.0", &i, &f) == VINTEGER && i == 2);
   CHECK(exposed_parse("-0.5", &i, &f) == VFLOAT && f == -0.5f);
   CHECK(exposed_parse("27.25", &i, &f) == VFLOAT && f == 27.25f);
-  CHECK(exposed_parse("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);  // beyond int: float
-  CHECK(exposed_parse("", &i, &f) == VNULL);  // an empty message sets NULL
+  // beyond int: float
+  CHECK(exposed_parse("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);
+  // an empty message sets NULL
+  CHECK(exposed_parse("", &i, &f) == VNULL);
   CHECK(exposed_parse("-", &i, &f) == 0);
   CHECK(exposed_parse("on", &i, &f) == 0);
   CHECK(exposed_parse("1,5", &i, &f) == 0);
@@ -86,25 +100,38 @@ static void test_changed() {
 
 static void test_format() {
   char buf[32];
-  CHECK(exposed_format(VINTEGER, -7, 0, NULL, buf, sizeof(buf)) == 2 && strcmp(buf, "-7") == 0);
-  CHECK(exposed_format(VFLOAT, 0, 27.25f, NULL, buf, sizeof(buf)) == 5 && strcmp(buf, "27.25") == 0);
-  CHECK(exposed_format(VFLOAT, 0, 0.1f, NULL, buf, sizeof(buf)) == 3 && strcmp(buf, "0.1") == 0);
-  CHECK(exposed_format(VCHAR, 0, 0, "heat", buf, sizeof(buf)) == 4 && strcmp(buf, "heat") == 0);
-  // NULL, empty text and NaN/inf publish an empty payload, which clears the retained message
-  CHECK(exposed_format(VNULL, 0, 0, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
-  CHECK(exposed_format(VCHAR, 0, 0, "", buf, sizeof(buf)) == 0 && buf[0] == '\0');
-  CHECK(exposed_format(VCHAR, 0, 0, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
-  CHECK(exposed_format(VFLOAT, 0, NAN, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
-  CHECK(exposed_format(VFLOAT, 0, -INFINITY, NULL, buf, sizeof(buf)) == 0 && buf[0] == '\0');
+  CHECK(exposed_format(VINTEGER, -7, 0, NULL, buf, sizeof(buf)) == 2 &&
+        strcmp(buf, "-7") == 0);
+  CHECK(exposed_format(VFLOAT, 0, 27.25f, NULL, buf, sizeof(buf)) == 5 &&
+        strcmp(buf, "27.25") == 0);
+  CHECK(exposed_format(VFLOAT, 0, 0.1f, NULL, buf, sizeof(buf)) == 3 &&
+        strcmp(buf, "0.1") == 0);
+  CHECK(exposed_format(VCHAR, 0, 0, "heat", buf, sizeof(buf)) == 4 &&
+        strcmp(buf, "heat") == 0);
+  // NULL, empty text and NaN/inf publish an empty payload, which clears the
+  // retained message
+  CHECK(exposed_format(VNULL, 0, 0, NULL, buf, sizeof(buf)) == 0 &&
+        buf[0] == '\0');
+  CHECK(exposed_format(VCHAR, 0, 0, "", buf, sizeof(buf)) == 0 &&
+        buf[0] == '\0');
+  CHECK(exposed_format(VCHAR, 0, 0, NULL, buf, sizeof(buf)) == 0 &&
+        buf[0] == '\0');
+  CHECK(exposed_format(VFLOAT, 0, NAN, NULL, buf, sizeof(buf)) == 0 &&
+        buf[0] == '\0');
+  CHECK(exposed_format(VFLOAT, 0, -INFINITY, NULL, buf, sizeof(buf)) == 0 &&
+        buf[0] == '\0');
   // a value that does not fit is not published truncated
   CHECK(exposed_format(VCHAR, 0, 0, "0123456789", buf, 8) == -1);
 }
 
 static void test_publish_size() {
-  // QoS 0: 1 byte header, remaining length (1 byte below 128), 2 byte topic length, topic, payload
+  // QoS 0: 1 byte header, remaining length (1 byte below 128), 2 byte topic
+  // length, topic, payload
   CHECK(mqtt_publish_size(10, 5) == 1 + 1 + 2 + 10 + 5);
-  CHECK(mqtt_publish_size(100, 23) == 1 + 1 + 2 + 100 + 23);   // remaining 125: still 1 byte
-  CHECK(mqtt_publish_size(100, 30) == 1 + 2 + 2 + 100 + 30);   // remaining 132: 2 bytes
+  // remaining 125: still 1 byte
+  CHECK(mqtt_publish_size(100, 23) == 1 + 1 + 2 + 100 + 23);
+  // remaining 132: 2 bytes
+  CHECK(mqtt_publish_size(100, 30) == 1 + 2 + 2 + 100 + 30);
 }
 
 int main() {
