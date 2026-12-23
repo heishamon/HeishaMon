@@ -1088,7 +1088,7 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length) {
       restore_s0_Watthour(s0Port, watthour);
       //unsubscribe after restoring the watthour values
       char mqtt_topic[256];
-      sprintf(mqtt_topic, "%s", topic);
+      snprintf(mqtt_topic, sizeof(mqtt_topic), "%s", topic);
       if (mqtt_client.unsubscribe(mqtt_topic)) {
         log_message(_F("Unsubscribed from S0 watthour restore topic"));
       }
@@ -1280,7 +1280,7 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
               return handleJsonArgs(client, args, &heishamonSettings);
             } break;
           case 60: {
-              sprintf_P(log_msg, PSTR("Dallas alias changed address %s to alias %s"), args->name, args->value);
+              snprintf_P(log_msg, sizeof(log_msg), PSTR("Dallas alias changed address %s to alias %s"), args->name, args->value);
               log_message(log_msg);
               changeDallasAlias((char *)args->name, (char *)args->value);
               return 0;
@@ -1394,7 +1394,7 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
                   char md5[args->len + 1];
                   memset(&md5, 0, args->len + 1);
                   snprintf((char *)&md5, args->len + 1, "%.*s", args->len, args->value);
-                  sprintf_P(log_msg, PSTR("Firmware MD5 expected: %s"), md5);
+                  snprintf_P(log_msg, sizeof(log_msg), PSTR("Firmware MD5 expected: %s"), md5);
                   log_message(log_msg);
                   if (!Update.setMD5(md5)) {
                     log_message(_F("Failed to set expected update file MD5!"));

@@ -66,7 +66,7 @@ int8_t rule_function_print_callback(void) {
         } break;
       }
     }
-    logprintf(out);
+    logprintf_P(F("%s"), out);
     FREE(out);
   }
 

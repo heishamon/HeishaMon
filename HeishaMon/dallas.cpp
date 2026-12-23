@@ -34,6 +34,7 @@ void loadDallasOffset();
 void saveDallasOffsetFile();
 
 static int findDallasSlot(const char* address) {
+  if (!actDallasData) return -1; // 1wire is not enabled
   for (int i = 0; i < MAX_DALLAS_SENSORS; i++) {
     if (actDallasData[i].known && strcmp(actDallasData[i].address, address) == 0) return i;
   }
@@ -41,10 +42,20 @@ static int findDallasSlot(const char* address) {
 }
 
 static int findFreeDallasSlot() {
+  if (!actDallasData) return -1; // 1wire is not enabled
   for (int i = 0; i < MAX_DALLAS_SENSORS; i++) {
     if (!actDallasData[i].known) return i;
   }
   return -1;
+}
+
+// a sensor address is always 16 hex chars, anything else (from a mqtt topic) is not a sensor
+static bool isDallasAddress(const char* address) {
+  if (strlen(address) != 16) return false;
+  for (int x = 0; x < 16; x++) {
+    if (!isxdigit((unsigned char)address[x])) return false;
+  }
+  return true;
 }
 
 // parses a 16 hex char address string (as produced/stored in .address) back into a DeviceAddress,
@@ -57,10 +68,11 @@ static void parseDallasAddress(const char* addrStr, DeviceAddress out) {
 }
 
 void rescanDallasSensors(void (*log_message)(char*), unsigned int dallasResolution) {
+  if (!actDallasData) return; // 1wire was enabled in the settings but not started yet
   char log_msg[256];
   DS18B20.begin(); // re-search the bus so newly attached sensors are actually detected
   int found = DS18B20.getDeviceCount();
-  sprintf_P(log_msg, PSTR("Number of 1wire sensors on bus: %d"), found); log_message(log_msg);
+  snprintf_P(log_msg, sizeof(log_msg), PSTR("Number of 1wire sensors on bus: %d"), found); log_message(log_msg);
 
   //assume known sensors are gone until the scan below re-affirms them
   for (int i = 0; i < MAX_DALLAS_SENSORS; i++) {
@@ -73,14 +85,14 @@ void rescanDallasSensors(void (*log_message)(char*), unsigned int dallasResoluti
     char addrStr[17];
     addrStr[16] = '\0';
     for (int x = 0; x < 8; x++) {
-      sprintf(&addrStr[x * 2], "%02x", addr[x]);
+      snprintf(&addrStr[x * 2], 3, "%02x", addr[x]);
     }
 
     int slot = findDallasSlot(addrStr);
     if (slot < 0) {
       slot = findFreeDallasSlot();
       if (slot < 0) {
-        sprintf_P(log_msg, PSTR("Reached max 1wire sensor count (%d). Ignoring sensor: %s"), MAX_DALLAS_SENSORS, addrStr);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("Reached max 1wire sensor count (%d). Ignoring sensor: %s"), MAX_DALLAS_SENSORS, addrStr);
         log_message(log_msg);
         continue;
       }
@@ -90,8 +102,8 @@ void rescanDallasSensors(void (*log_message)(char*), unsigned int dallasResoluti
       actDallasData[slot].lastgoodtime = 0;
       strlcpy(actDallasData[slot].alias, "NOT SET", sizeof(actDallasData[slot].alias));
       actDallasData[slot].offset = 0.0;
-      sprintf_P(log_msg, PSTR("Found new 1wire sensor: %s"), addrStr); log_message(log_msg);
-      sprintf_P(log_msg, PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
+      snprintf_P(log_msg, sizeof(log_msg), PSTR("Found new 1wire sensor: %s"), addrStr); log_message(log_msg);
+      snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
     }
     memcpy(actDallasData[slot].sensor, addr, sizeof(DeviceAddress));
     actDallasData[slot].present = true;
@@ -100,7 +112,7 @@ void rescanDallasSensors(void (*log_message)(char*), unsigned int dallasResoluti
 
   for (int i = 0; i < MAX_DALLAS_SENSORS; i++) {
     if (actDallasData[i].known && !actDallasData[i].present) {
-      sprintf_P(log_msg, PSTR("Known 1wire sensor not responding: %s"), actDallasData[i].address); log_message(log_msg);
+      snprintf_P(log_msg, sizeof(log_msg), PSTR("Known 1wire sensor not responding: %s"), actDallasData[i].address); log_message(log_msg);
     }
   }
 
@@ -143,44 +155,44 @@ void readNewDallasTemp(PubSubClient &mqtt_client, void (*log_message)(char*), ch
     if (temp < -120.0) {
       actDallasData[i].present = false;
       if (wasPresent) {
-        sprintf_P(log_msg, PSTR("1wire sensor went offline: %s"), actDallasData[i].address); log_message(log_msg);
-        sprintf_P(log_msg, PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"present\": false}}}"), actDallasData[i].address);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("1wire sensor went offline: %s"), actDallasData[i].address); log_message(log_msg);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"present\": false}}}"), actDallasData[i].address);
         websocket_write_all(log_msg, strlen(log_msg));
       }
     } else {
       actDallasData[i].present = true;
       if (!wasPresent) {
-        sprintf_P(log_msg, PSTR("1wire sensor back online: %s"), actDallasData[i].address); log_message(log_msg);
-        sprintf_P(log_msg, PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"present\": true}}}"), actDallasData[i].address);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("1wire sensor back online: %s"), actDallasData[i].address); log_message(log_msg);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"present\": true}}}"), actDallasData[i].address);
         websocket_write_all(log_msg, strlen(log_msg));
       }
       float allowedtempdiff = (((millis() - actDallasData[i].lastgoodtime)) / 1000.0) * MAXTEMPDIFFPERSEC;
       bool powerOnReset = (fabs(temp - 85.0) < 0.0001); // check the raw value, before the calibration offset is applied
       temp += actDallasData[i].offset; // apply the per-sensor calibration offset; everything below (filter, mqtt, json, rules) uses the corrected value
       if (powerOnReset) { // 85.0C is the DS18B20 power-on reset default, not a real reading; sensor is online, just not converted yet
-        sprintf_P(log_msg, PSTR("Ignoring 1wire sensor power-on-reset value (85.00): %s"), actDallasData[i].address);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("Ignoring 1wire sensor power-on-reset value (85.00): %s"), actDallasData[i].address);
         log_message(log_msg);
       } else if ((actDallasData[i].temperature != -127.0) and ((temp > (actDallasData[i].temperature + allowedtempdiff)) or (temp < (actDallasData[i].temperature - allowedtempdiff)))) {
-        sprintf_P(log_msg, PSTR("Filtering 1wire sensor temperature (%s). Delta to high. Current: %.2f Last: %.2f"), actDallasData[i].address, temp, actDallasData[i].temperature);
+        snprintf_P(log_msg, sizeof(log_msg), PSTR("Filtering 1wire sensor temperature (%s). Delta to high. Current: %.2f Last: %.2f"), actDallasData[i].address, temp, actDallasData[i].temperature);
         log_message(log_msg);
       } else {
         actDallasData[i].lastgoodtime = millis();
         if ((updatenow) || (actDallasData[i].temperature != temp )) {  //only update mqtt topic if temp changed or after each update timer
           actDallasData[i].temperature = temp;
-          sprintf(log_msg, PSTR("Received 1wire sensor temperature (%s): %.2f"), actDallasData[i].address, actDallasData[i].temperature);
+          snprintf(log_msg, sizeof(log_msg), PSTR("Received 1wire sensor temperature (%s): %.2f"), actDallasData[i].address, actDallasData[i].temperature);
           log_message(log_msg);
           if (true) {
-            sprintf_P(valueStr, PSTR("%.2f"), actDallasData[i].temperature);
-            sprintf_P(mqtt_topic, PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
-            sprintf_P(valueStr, PSTR("%s"), actDallasData[i].alias);
-            sprintf_P(mqtt_topic, PSTR("%s/%s/%s/alias"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
-            sprintf_P(valueStr, PSTR("%.1f"), actDallasData[i].offset);
-            sprintf_P(mqtt_topic, PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+            snprintf_P(valueStr, sizeof(valueStr), PSTR("%.2f"), actDallasData[i].temperature);
+            snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+            snprintf_P(valueStr, sizeof(valueStr), PSTR("%s"), actDallasData[i].alias);
+            snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s/alias"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+            snprintf_P(valueStr, sizeof(valueStr), PSTR("%.1f"), actDallasData[i].offset);
+            snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
           } else {
-            sprintf_P(valueStr, PSTR("{\"Temperature\":%.2f,\"Alias\":\"%s\"}"), actDallasData[i].temperature, actDallasData[i].alias);
-            sprintf_P(mqtt_topic, PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+            snprintf_P(valueStr, sizeof(valueStr), PSTR("{\"Temperature\":%.2f,\"Alias\":\"%s\"}"), actDallasData[i].temperature, actDallasData[i].alias);
+            snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[i].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
           }
-          sprintf_P(log_msg, PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"value\": %.2f}}}"), actDallasData[i].address, actDallasData[i].temperature);
+          snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"value\": %.2f}}}"), actDallasData[i].address, actDallasData[i].temperature);
           websocket_write_all(log_msg, strlen(log_msg));          
           rules_event_cb(_F("ds18b20#"), actDallasData[i].address);
         }
@@ -227,7 +239,7 @@ void dallasJsonSensor(struct webserver_t *client, int i) {
   }
   webserver_send_content_P(client, PSTR(",\"LastSeenSeconds\":"), 19);
   long lastSeenSeconds = (actDallasData[i].lastgoodtime == 0) ? -1 : (long)((millis() - actDallasData[i].lastgoodtime) / 1000);
-  sprintf(str, "%ld", lastSeenSeconds);
+  snprintf(str, sizeof(str), "%ld", lastSeenSeconds);
   webserver_send_content(client, str, strlen(str));
   webserver_send_content_P(client, PSTR("}"), 1);
 }
@@ -290,20 +302,21 @@ void removeDallasSensor(PubSubClient &mqtt_client, char* mqtt_topic_base, char* 
 
   char mqtt_topic[256];
   // publishing an empty retained payload clears the previously retained message on the broker
-  sprintf_P(mqtt_topic, PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
-  sprintf_P(mqtt_topic, PSTR("%s/%s/%s/alias"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
-  sprintf_P(mqtt_topic, PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
+  snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
+  snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s/alias"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
+  snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, address); mqtt_client.publish(mqtt_topic, "", true);
 
-  sprintf_P(log_msg, PSTR("Removed 1wire sensor: %s"), address); log_message(log_msg);
+  snprintf_P(log_msg, sizeof(log_msg), PSTR("Removed 1wire sensor: %s"), address); log_message(log_msg);
 
   actDallasData[slot] = dallasDataStruct();
   saveDallasAliasFile();
   saveDallasOffsetFile();
-  sprintf_P(log_msg, PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
+  snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
 }
 
 void restoreDallasFromMqtt(char* address, float temperature, void (*log_message)(char*)) {
   char log_msg[256];
+  if (!isDallasAddress(address)) return;
   int slot = findDallasSlot(address);
   if (slot < 0) {
     slot = findFreeDallasSlot();
@@ -311,12 +324,12 @@ void restoreDallasFromMqtt(char* address, float temperature, void (*log_message)
     actDallasData[slot].known = true;
     actDallasData[slot].present = false;
     strlcpy(actDallasData[slot].address, address, sizeof(actDallasData[slot].address));
-    if (strlen(address) == 16) parseDallasAddress(address, actDallasData[slot].sensor); // allows this sensor to be polled directly without waiting for a bus rescan
+    parseDallasAddress(address, actDallasData[slot].sensor); // allows this sensor to be polled directly without waiting for a bus rescan
     strlcpy(actDallasData[slot].alias, "NOT SET", sizeof(actDallasData[slot].alias));
-    sprintf_P(log_msg, PSTR("Restored previously known 1wire sensor from mqtt: %s"), address); log_message(log_msg);
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("Restored previously known 1wire sensor from mqtt: %s"), address); log_message(log_msg);
     loadDallasAlias();
     loadDallasOffset();
-    sprintf_P(log_msg, PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasRescan\": true}}")); websocket_write_all(log_msg, strlen(log_msg)); // tell open browser tabs to reload the sensor table
   }
   if (actDallasData[slot].lastgoodtime == 0) { //only backfill if we haven't taken a real reading yet this boot
     actDallasData[slot].temperature = temperature;
@@ -399,7 +412,7 @@ bool changeDallasOffset(PubSubClient &mqtt_client, char* mqtt_topic_base, char* 
 
   int slot = findDallasSlot(address);
   if (slot < 0) {
-    sprintf_P(log_msg, PSTR("Cannot set offset, unknown 1wire sensor: %s"), address); log_message(log_msg);
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("Cannot set offset, unknown 1wire sensor: %s"), address); log_message(log_msg);
     return false;
   }
   // from here on use the stored address: the caller's buffer may be reused by an mqtt publish
@@ -414,7 +427,7 @@ bool changeDallasOffset(PubSubClient &mqtt_client, char* mqtt_topic_base, char* 
   float newOffset = strtof(buf, &end);
   while (end && (*end == ' ')) end++;
   if ((end == buf) || (end && *end != '\0') || isnan(newOffset) || isinf(newOffset)) {
-    sprintf_P(log_msg, PSTR("Invalid 1wire offset value for %s: %s"), actDallasData[slot].address, value); log_message(log_msg);
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("Invalid 1wire offset value for %s: %s"), actDallasData[slot].address, value); log_message(log_msg);
     return false;
   }
   newOffset = sanitizeDallasOffset(newOffset);
@@ -422,21 +435,21 @@ bool changeDallasOffset(PubSubClient &mqtt_client, char* mqtt_topic_base, char* 
   float diff = newOffset - actDallasData[slot].offset;
   actDallasData[slot].offset = newOffset;
   saveDallasOffsetFile();
-  sprintf_P(log_msg, PSTR("1wire sensor %s offset set to %.1f"), actDallasData[slot].address, newOffset); log_message(log_msg);
+  snprintf_P(log_msg, sizeof(log_msg), PSTR("1wire sensor %s offset set to %.1f"), actDallasData[slot].address, newOffset); log_message(log_msg);
 
-  sprintf_P(valueStr, PSTR("%.1f"), newOffset);
-  sprintf_P(mqtt_topic, PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[slot].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+  snprintf_P(valueStr, sizeof(valueStr), PSTR("%.1f"), newOffset);
+  snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s/offset"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[slot].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
 
   if (actDallasData[slot].temperature != -127.0) {
     // shift the last known value right away, so mqtt, web and rules don't have to wait for the next reading
     actDallasData[slot].temperature += diff;
-    sprintf_P(valueStr, PSTR("%.2f"), actDallasData[slot].temperature);
-    sprintf_P(mqtt_topic, PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[slot].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
-    sprintf_P(log_msg, PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"value\": %.2f, \"offset\": %.1f}}}"), actDallasData[slot].address, actDallasData[slot].temperature, newOffset);
+    snprintf_P(valueStr, sizeof(valueStr), PSTR("%.2f"), actDallasData[slot].temperature);
+    snprintf_P(mqtt_topic, sizeof(mqtt_topic), PSTR("%s/%s/%s"), mqtt_topic_base, mqtt_topic_1wire, actDallasData[slot].address); mqtt_client.publish(mqtt_topic, valueStr, MQTT_RETAIN_VALUES);
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"value\": %.2f, \"offset\": %.1f}}}"), actDallasData[slot].address, actDallasData[slot].temperature, newOffset);
     websocket_write_all(log_msg, strlen(log_msg));
     rules_event_cb(_F("ds18b20#"), actDallasData[slot].address);
   } else {
-    sprintf_P(log_msg, PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"offset\": %.1f}}}"), actDallasData[slot].address, newOffset);
+    snprintf_P(log_msg, sizeof(log_msg), PSTR("{\"data\": {\"dallasvalues\": {\"sensorID\": \"%s\", \"offset\": %.1f}}}"), actDallasData[slot].address, newOffset);
     websocket_write_all(log_msg, strlen(log_msg));
   }
   return true;

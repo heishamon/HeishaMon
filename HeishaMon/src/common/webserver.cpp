@@ -939,7 +939,11 @@ int8_t http_parse_request(struct webserver_t *client, uint8_t **buf, uint16_t *l
                 memcpy(tmp, &client->buffer[x+1], args.len);
                 {
                   char *ptr = strstr(tmp, "boundary=");
-                  uint8_t pos = (ptr-tmp)+strlen("boundary=");
+                  if(ptr == NULL || ptr[strlen("boundary=")] == 0) {
+                    // without a boundary the body can't be parsed
+                    return -1;
+                  }
+                  uint16_t pos = (ptr-tmp)+strlen("boundary=");
                   memmove(&tmp[0], &tmp[pos], args.len-pos);
                   tmp[args.len-pos] = 0;
                   if((client->data.boundary = strdup(tmp)) == NULL) {
@@ -1249,7 +1253,7 @@ int http_parse_multipart_body(struct webserver_t *client, unsigned char *buf, ui
               if(ptr1 != NULL) {
                 uint16_t pos1 = (ptr1-client->buffer)+4;
                 uint16_t newlen = client->ptr-(pos1-pos);
-                memmove(&client->buffer[pos], &client->buffer[pos1], newlen);
+                memmove(&client->buffer[pos], &client->buffer[pos1], client->ptr-pos1);
                 client->ptr = newlen;
                 client->readlen += (pos1-pos);
                 client->substep = 7;
@@ -1323,6 +1327,10 @@ int http_parse_multipart_body(struct webserver_t *client, unsigned char *buf, ui
               // error
               return -1; /*LCOV_EXCL_LINE*/
             }
+            if(pos < vlen+1) {
+              // the field name itself contains "\r\n--", so there is no value
+              return -1;
+            }
 			struct arguments_t args;
 			client->buffer[vlen] = 0;
 
@@ -1331,7 +1339,7 @@ int http_parse_multipart_body(struct webserver_t *client, unsigned char *buf, ui
 			args.len = pos-(vlen+1);
 
 			if(client->callback != NULL) {
-				uint8_t ret = client->callback(client, &args);
+				int8_t ret = client->callback(client, &args);
 				if(ret == -1) {
 					return -1;
 				}
@@ -1377,7 +1385,7 @@ int http_parse_multipart_body(struct webserver_t *client, unsigned char *buf, ui
               args.len = (client->ptr-ending)-(pos+1);
 		  
               if(client->callback != NULL) {
-                uint8_t ret = client->callback(client, &args);
+                int8_t ret = client->callback(client, &args);
                 if(ret == -1) {
                   return -1;
                 }
@@ -2371,28 +2379,47 @@ int websocket_read(struct webserver_t *client, unsigned char *buf, ssize_t buf_l
   uint32_t packet_length = 0;
   int index_first_mask = 0;
   int index_first_data_byte = 0;
+
+  if(buf_len < 2) {
+    client->step = WEBSERVER_CLIENT_CLOSE;
+    return -1;
+  }
   int opcode = buf[0] & 0xF;
 
   memset(&mask, '\0', 4);
   packet_length = ((unsigned char)buf[1]) & 0x7F;
 
-  index_first_mask = 2;
+  /*
+   * The length in the frame comes from the client, so never read
+   * or write beyond the bytes that were actually received. Frames
+   * split over several segments are not supported.
+   */
+  index_first_mask = (packet_length == 126) ? 4 : ((packet_length == 127) ? 10 : 2);
+  if(buf_len < index_first_mask + 4) {
+    client->step = WEBSERVER_CLIENT_CLOSE;
+    return -1;
+  }
+
   if(packet_length == 126) {
-    index_first_mask = 4;
     packet_length = buf[2] << 8 | buf[3];
   } else if(packet_length == 127) {
     if(buf[2] != 0 || buf[3] != 0 || buf[4] != 0 || buf[5] != 0) {
       /*
        * Packet length too big
        */
+      client->step = WEBSERVER_CLIENT_CLOSE;
       return -1;
     } else {
-      packet_length = buf[6] << 24 | buf[7] << 16 | buf[8] << 8 | buf[9];
+      packet_length = (uint32_t)buf[6] << 24 | buf[7] << 16 | buf[8] << 8 | buf[9];
     }
-    index_first_mask = 10;
   }
   memcpy(mask, &buf[index_first_mask], 4);
   index_first_data_byte = index_first_mask + 4;
+
+  if(packet_length > (uint32_t)(buf_len - index_first_data_byte)) {
+    client->step = WEBSERVER_CLIENT_CLOSE;
+    return -1;
+  }
 
   for(i = index_first_data_byte, j = 0; i < buf_len && i < packet_length + index_first_data_byte; i++, j++) {
     buf[j] = buf[i] ^ mask[j % 4];
