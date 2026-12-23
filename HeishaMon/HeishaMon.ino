@@ -1567,6 +1567,9 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
                   } break;
                 case 113: {
                     webserver_send(client, 301, (char *)"text/plain", 0);
+                    // The redirect is the whole reply. Returning 0 here made the write loop call back with
+                    // route 113, which has no case of its own, so the default case sent the 301 a second time.
+                    return -1;
                   } break;
               }
               return 0;

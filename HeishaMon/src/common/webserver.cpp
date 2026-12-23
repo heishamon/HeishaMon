@@ -1610,7 +1610,8 @@ static uint16_t webserver_create_header(struct webserver_t *client, uint16_t cod
     client->step = WEBSERVER_CLIENT_WRITE;
   }
   i += snprintf_P((char *)&p[i], sizeof(buffer) - i, PSTR("Server: HeishaMon\r\n"));
-  i += snprintf_P((char *)&p[i], sizeof(buffer) - i, PSTR("Keep-Alive: timeout=15, max=100\r\n"));
+  // the connection is closed after every reply (no keep-alive): say so, or a client reuses it and its next request fails
+  i += snprintf_P((char *)&p[i], sizeof(buffer) - i, PSTR("Connection: close\r\n"));
   i += snprintf_P((char *)&p[i], sizeof(buffer) - i, PSTR("Content-Type: %s\r\n"), mimetype);
   i += snprintf_P((char *)&p[i], sizeof(buffer) - i, PSTR("Content-Length: %d\r\n\r\n"), len);
 
@@ -2149,7 +2150,8 @@ int8_t webserver_send(struct webserver_t *client, uint16_t code, char *mimetype,
       client->step = WEBSERVER_CLIENT_WRITE;
     }
 
-    i += snprintf((char *)&p[i], sizeof(buffer)-i, PSTR("Keep-Alive: timeout=15, max=100\r\n"));
+    // the connection is closed after every reply (no keep-alive): say so, or a client reuses it and its next request fails
+    i += snprintf((char *)&p[i], sizeof(buffer)-i, PSTR("Connection: close\r\n"));
     i += snprintf((char *)&p[i], sizeof(buffer)-i, PSTR("Content-Type: %s\r\n"), mimetype);
     i += snprintf((char *)&p[i], sizeof(buffer)-i, PSTR("Transfer-Encoding: chunked\r\n\r\n"));
 
