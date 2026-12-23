@@ -718,6 +718,47 @@ static int webserver_parse_post(struct webserver_t *client, uint16_t size) {
   return 0;
 }
 
+static void webserver_free_origin(struct webserver_t *client) {
+  free(client->host);
+  client->host = NULL;
+  free(client->origin);
+  client->origin = NULL;
+}
+
+static int8_t webserver_keep_header(char **dst, const unsigned char *value, uint16_t len) {
+  if(*dst != NULL) {
+    /*
+     * Sent twice, or too long for the buffer and therefore
+     * received in parts. Never let that match.
+     */
+    (*dst)[0] = 0;
+    return 0;
+  }
+  if((*dst = (char *)malloc(len+1)) == NULL) {
+    return -1;
+  }
+  memcpy(*dst, value, len);
+  (*dst)[len] = 0;
+  return 0;
+}
+
+/*
+ * A browser adds an Origin header to each POST and websocket
+ * request. When it isn't the address of this device, the request
+ * was made by another website. Clients other than browsers don't
+ * send an Origin and are not affected.
+ */
+static uint8_t webserver_is_cross_site(struct webserver_t *client) {
+  if(client->origin == NULL) {
+    return 0;
+  }
+  if(client->host == NULL || client->host[0] == 0) {
+    return 1;
+  }
+  char *ptr = strstr(client->origin, "://");
+  return (ptr == NULL || strcasecmp(ptr+3, client->host) != 0) ? 1 : 0;
+}
+
 int8_t http_parse_request(struct webserver_t *client, uint8_t **buf, uint16_t *len) {
   uint16_t hasread = MIN(WEBSERVER_BUFFER_SIZE-client->ptr, *len);
   uint16_t lastptr = 0xFFFF, lastlen = 0xFFFF;
@@ -915,6 +956,16 @@ int8_t http_parse_request(struct webserver_t *client, uint8_t **buf, uint16_t *l
               memset(&tmp, 0, args.len+1);
               memcpy(tmp, &client->buffer[x+1], args.len);
               client->totallen = atoi(tmp);
+            }
+            if(strcasecmp_P((char *)args.name, PSTR("Host")) == 0) {
+              if(webserver_keep_header(&client->host, args.value, args.len) == -1) {
+                return -1;
+              }
+            }
+            if(strcasecmp_P((char *)args.name, PSTR("Origin")) == 0) {
+              if(webserver_keep_header(&client->origin, args.value, args.len) == -1) {
+                return -1;
+              }
             }
             if(memcmp_P(args.name, PSTR("Sec-WebSocket-Version"), 21) == 0) {
               client->is_websocket = 1;
@@ -2437,6 +2488,24 @@ uint8_t webserver_sync_receive(struct webserver_t *client, uint8_t *rbuffer, uin
       return 0;
     }
     if(ret == 0) {
+      if(client->method == 1 || client->is_websocket == 1) {
+        client->crosssite = webserver_is_cross_site(client);
+      }
+      webserver_free_origin(client);
+      if(client->crosssite == 1) {
+        static const char refused[] = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        if(client->async == 1) {
+          tcp_write(client->pcb, refused, sizeof(refused)-1, TCP_WRITE_FLAG_COPY);
+          tcp_output(client->pcb);
+        } else {
+          client->client->write((unsigned char *)refused, sizeof(refused)-1);
+        }
+#if defined(ESP8266) || defined(ESP32)
+        loggingSerial.println(F("Refused a webserver request from another website"));
+#endif
+        client->step = WEBSERVER_CLIENT_CLOSE;
+        return 0;
+      }
       if(client->is_websocket == 1 && client->data.websockkey != NULL) {
         client->is_websocket = 1;
         client->lastping = millis();
@@ -2605,6 +2674,8 @@ void webserver_reset_client(struct webserver_t *client) {
   client->lastping = 0;
   client->content = 0;
   client->is_websocket = 0;
+  client->crosssite = 0;
+  webserver_free_origin(client);
   client->userdata = NULL;
 
   struct sendlist_t *tmp = NULL;

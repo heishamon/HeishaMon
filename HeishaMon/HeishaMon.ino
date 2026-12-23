@@ -1211,8 +1211,6 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
           client->route = 80; //for Android/Windows devices
         } else if (strcmp_P((char *)dat, PSTR("/hotspot-detect.html")) == 0 ) {
           client->route = 81;  //for Apple devices
-        } else if (strcmp_P((char *)dat, PSTR("/factoryreset")) == 0) {
-          client->route = 90;
         } else if (strcmp_P((char *)dat, PSTR("/gpio")) == 0) {
           client->route = 191;
         } else if (strcmp_P((char *)dat, PSTR("/command")) == 0) {
@@ -1224,9 +1222,11 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
           ((char *)client->userdata)[0] = 0;
           client->route = 100;
         } else if (client->route == 110) {
-          // Only accept settings POST requests
+          // Requests which are only accepted as POST
           if (strcmp_P((char *)dat, PSTR("/savesettings")) == 0) {
             client->route = 110;
+          } else if (strcmp_P((char *)dat, PSTR("/factoryreset")) == 0) {
+            client->route = 90;
           } else if (strcmp_P((char *)dat, PSTR("/saverules")) == 0) {
             client->route = 170;
             if (LittleFS.begin()) {
@@ -1694,7 +1694,7 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
               return -1;
             } break;
           default: {
-              if (client->route != 0) {
+              if (client->route == 20) { // only the json output may be read by other websites
                 header->ptr += sprintf_P((char *)header->buffer, PSTR("Access-Control-Allow-Origin: *"));
               }
             } break;
@@ -1703,6 +1703,9 @@ int8_t webserver_cb(struct webserver_t *client, void *dat) {
       } break;
     case WEBSERVER_CLIENT_CLOSE: {
         switch (client->route) {
+          case 150: {
+              if (client->crosssite) Update.end(); // refused after the update was started, so stop it again
+            } break;
           case 100: {
               if (client->userdata != NULL) {
                 free(client->userdata);

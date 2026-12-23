@@ -1679,6 +1679,7 @@ static const char settingsForm1[] FLASHPROG = R"====(
     <div class='setting-row'>
       <label class='setting-label'>Password</label>
       <input type='password' name='mqtt_password' maxlength='64' class='setting-input' value=''>
+      <div class='setting-desc'>Enter it again when you change the server, the stored password is only used for the current server.</div>
     </div>
   )===="  
   
@@ -1862,7 +1863,7 @@ static const char settingsForm2[] FLASHPROG = R"====(
   </div>
   </form>
   <div style='padding:0 20px 24px'>
-    <a href='/factoryreset' class='btn btn-danger' onclick="return confirm('Are you sure? This will erase all configuration.')">Factory Reset</a>
+    <form action='/factoryreset' method='POST' onsubmit="return confirm('Are you sure? This will erase all configuration.')"><button type='submit' class='btn btn-danger'>Factory Reset</button></form>
   </div>
 </div></div>
 )====";
@@ -2011,7 +2012,7 @@ static const char settingsForm2[] FLASHPROG = R"====(
   </div>
   </form>
   <div style='padding:0 20px 24px'>
-    <a href='/factoryreset' class='btn btn-danger' onclick="return confirm('Are you sure? This will erase all configuration.')">Factory Reset</a>
+    <form action='/factoryreset' method='POST' onsubmit="return confirm('Are you sure? This will erase all configuration.')"><button type='submit' class='btn btn-danger'>Factory Reset</button></form>
   </div>
 </div></div>
 )====";
