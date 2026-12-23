@@ -21,6 +21,7 @@ HeishaMon kan communiceren met de Panasonic Aquarea H-, J-, K-, L- en M-serie. [
 Als je dit image zelf wilt compileren, zorg er dan voor dat je de genoemde bibliotheken gebruikt en ondersteuning voor een bestandssysteem op de ESP8266, selecteer daarvoor de juiste flash-optie in de Arduino IDE.
 
 Bij het opstarten zonder geconfigureerd wifi wordt een open-wifi-hotspot zichtbaar waarmee je je wifi-netwerk en je MQTT-server kunt configureren. De configuratiepagina is beschikbaar op http://192.168.4.1 . \
+De hotspot opent ook als een ingesteld wifi-netwerk na het opstarten niet bereikbaar is. Zodra HeishaMon verbonden is geweest blijft de hotspot dicht tot de volgende start. Haal dus na een wijziging van je wifi-netwerk de spanning even van HeishaMon af om de hotspot terug te krijgen. \
 
 Na het configureren en opstarten kan het image gegevens lezen van en communiceren met je warmtepomp. De GPIO13/GPIO15-verbinding wordt gebruikt voor communicatie, zodat je je computer/uploader aangesloten kunt laten als je dat wilt. \
 Serial 1 (GPIO2) kan worden gebruikt om een andere seriële verbinding (alleen GND en TX van het board) te verbinden om wat debug-gegevens uit te lezen.

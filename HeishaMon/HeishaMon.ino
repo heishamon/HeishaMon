@@ -173,6 +173,7 @@ PubSubClient mqtt_client(mqtt_wifi_client);
 
 
 bool firstConnectSinceBoot = true; //if this is true there is no first connection made yet
+bool hotspotAllowed = true; //the setup hotspot is open, so it is only started until the first connection after a boot or after new wifi settings
 
 struct timerqueue_t **timerqueue = NULL;
 int timerqueue_size = 0;
@@ -239,7 +240,7 @@ void check_wifi() {
     */
     if ((heishamonSettings.wifi_ssid[0] != '\0') && ((unsigned long)(millis() - lastWifiRetryTimer) > WIFIRETRYTIMER)) {
       lastWifiRetryTimer = millis();
-      if ((WiFi.softAPSSID() == "") && (heishamonSettings.hotspot)) {
+      if ((WiFi.softAPSSID() == "") && heishamonSettings.hotspot && hotspotAllowed) {
         log_message(_F("WiFi lost, starting setup hotspot..."));
         WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
         WiFi.softAP(_F("HeishaMon-Setup"));
@@ -254,6 +255,7 @@ void check_wifi() {
     }
   }
   if (WiFi.localIP()) {  //WiFi connected
+    hotspotAllowed = false;
     if (WiFi.softAPSSID() != "") {
       log_message(_F("WiFi (re)connected, shutting down hotspot..."));
       WiFi.softAPdisconnect(true);
@@ -314,15 +316,15 @@ void check_wifi() {
 
     neoPixelState = pixels.Color(0, 0, 0); // normal operation
     lastWifiRetryTimer = millis();
+    hotspotAllowed = false;
 
     // Shut down hotspot if no longer needed
-    if ((WiFi.getMode() & WIFI_MODE_AP) &&
-        ((heishamonSettings.wifi_ssid[0] != '\0') || !heishamonSettings.hotspot)) {
+    if (WiFi.getMode() & WIFI_MODE_AP) {
 
       log_message(_F("WiFi or ETH connected, shutting down hotspot"));
       WiFi.softAPdisconnect(true);
       WiFi.mode(WIFI_STA);
-      if (wifistatus != WL_CONNECTED) { //it must be that ETH reconnected, so keep trying WiFi in the background
+      if ((wifistatus != WL_CONNECTED) && (heishamonSettings.wifi_ssid[0] != '\0')) { //it must be that ETH reconnected, so keep trying WiFi in the background
         WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
         if (heishamonSettings.wifi_password[0] == '\0') {
           WiFi.begin(heishamonSettings.wifi_ssid);
@@ -385,16 +387,25 @@ void check_wifi() {
   }
   lastWifiRetryTimer = millis();
 
+  bool useHotspot = heishamonSettings.hotspot && hotspotAllowed;
+
   // Ensure AP is running if allowed
-  if (heishamonSettings.hotspot && !(WiFi.getMode() & WIFI_MODE_AP)) {
+  if (useHotspot && !(WiFi.getMode() & WIFI_MODE_AP)) {
     log_message(_F("Starting setup hotspot"));
     WiFi.mode(WIFI_AP_STA);
     WiFi.softAPConfig(apIP, apIP, IPAddress(255, 255, 255, 0));
     WiFi.softAP(_F("HeishaMon-Setup"));
   }
 
-  // Disable STA so next retry is clean and we wait WIFIRETRYTIMER so hotspot can do its thing
-  if (WiFi.getMode() != WIFI_AP) {
+  if (!useHotspot) {
+    // No hotspot to make room for, so restart STA and retry right away
+    if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
+      return; // let a pending wifi scan finish before dropping STA, otherwise it never gets a result
+    }
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_STA);
+    delay(50);
+  } else if (WiFi.getMode() != WIFI_AP) { // Disable STA so next retry is clean and we wait WIFIRETRYTIMER so hotspot can do its thing
     if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
       return; // let a pending wifi scan finish before dropping STA, otherwise it never gets a result
     }
@@ -1937,6 +1948,7 @@ void timer_cb(int nr) {
           ESP.restart();
         } break;
       case -3: {
+          hotspotAllowed = true; // the new wifi settings may be wrong
           setupWifi(&heishamonSettings);
           lastWifiRetryTimer = millis(); // give the new STA connection attempt a full WIFIRETRYTIMER window before check_wifi() can re-enable the hotspot
         } break;

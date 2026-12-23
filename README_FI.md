@@ -21,6 +21,7 @@ Nykyinen Arduino-softa pystyy kommunikoimaan Panasonicin Aquarea H-, J-, K-, L- 
 Jos haluat kääntää softan itse, niin lataa kaikki tarvittavat kirjastot ja muista myös filesystem-tuki ESP8266:lle Arduino IDE:ssä.
 
 Kun ensimmäisen kerran kytket virrat laitteeseen, kytkeydy HeishaMonin tarjoamaan avoimeen WiFi-hotspotiin, jota käytetään ensimmäisen käynnistyksen yhteydessä asetusten tekemiseen. Asetussivu löytyy osoitteesta http://192.168.4.1 ja sieltä voit määrittää WiFi-verkon ja MQTT-palvelimen asetukset. \
+Hotspot avautuu myös, jos määritettyyn WiFi-verkkoon ei saada yhteyttä käynnistyksen jälkeen. Kun yhteys on kerran saatu, hotspot pysyy suljettuna seuraavaan käynnistykseen asti. Jos WiFi-verkkosi muuttuu, katkaise HeishaMonin virta hetkeksi, jotta hotspot avautuu uudelleen. \
 
 Kun olet tehnyt asetukset, laite käynnistyy uudestaan ja liittyy määrittelemääsi WiFi-verkkoon. Se alkaa kyselemään lämpöpumpulta tietoja säännöllisesti ja raportoi tiedot MQTT-palvelimelle. GPIO13/GPIO15-pinnejä käytetään tiedonsiirtoon ja voit pitää tietokoneesi kytkettynä USB-portissa, jos haluat lukea debug-tietoja tai päivittää firmwarea. \
 Serial 1 (GPIO2) voidaan liittää toiseen sarjaväylään (vain GND ja TX laitteelta) debug-tietojen lukemiseen.

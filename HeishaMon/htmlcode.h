@@ -1778,7 +1778,7 @@ static const char settingsForm2[] FLASHPROG = R"====(
   <div class='panel' data-tab='advanced' style='margin-bottom:16px'>
   <div class='panel-header'><h3>Network options</h3></div>
   <div class='settings-grid'>
-    <div class='setting-row'><label class='setting-label'>WiFi hotspot when disconnected</label><div style='display:flex;align-items:center;gap:10px'><div class='checkbox-wrap'><input type='checkbox' name='hotspot' value='enabled'></div><span class='setting-hint' style='display:block;margin-top:4px'>When the WiFi can't be reached HeishaMon opens the open hotspot HeishaMon-Setup. Disable to never open it.</span></div></div>
+    <div class='setting-row'><label class='setting-label'>WiFi hotspot after start</label><div style='display:flex;align-items:center;gap:10px'><div class='checkbox-wrap'><input type='checkbox' name='hotspot' value='enabled'></div><span class='setting-hint' style='display:block;margin-top:4px'>When there is no connection after a start, HeishaMon opens the hotspot HeishaMon-Setup, which has no password. Once connected it stays closed until the next start, so after a change of your WiFi network power cycle HeishaMon to use it. Disable to never open it.</span></div></div>
   </div></div>
   <div class='panel' data-tab='system' style='margin-bottom:16px'>
   <div class='panel-header'><h3>Debug</h3></div>
@@ -1918,7 +1918,7 @@ static const char settingsForm2[] FLASHPROG = R"====(
   <div class='panel' data-tab='advanced' style='margin-bottom:16px'>
   <div class='panel-header'><h3>Network options</h3></div>
   <div class='settings-grid'>
-    <div class='setting-row'><label class='setting-label'>WiFi hotspot when disconnected</label><div style='display:flex;align-items:center;gap:10px'><div class='checkbox-wrap'><input type='checkbox' name='hotspot' value='enabled'></div><span class='setting-hint' style='display:block;margin-top:4px'>When the WiFi can't be reached HeishaMon opens the open hotspot HeishaMon-Setup. Disable to never open it.</span></div></div>
+    <div class='setting-row'><label class='setting-label'>WiFi hotspot after start</label><div style='display:flex;align-items:center;gap:10px'><div class='checkbox-wrap'><input type='checkbox' name='hotspot' value='enabled'></div><span class='setting-hint' style='display:block;margin-top:4px'>When there is no connection after a start, HeishaMon opens the hotspot HeishaMon-Setup, which has no password. Once connected it stays closed until the next start, so after a change of your WiFi network power cycle HeishaMon to use it. Disable to never open it.</span></div></div>
     <div class='setting-row'><label class='setting-label'>Ethernet module (W5500)</label><div style='display:flex;align-items:center;gap:10px'><div class='checkbox-wrap'><input type='checkbox' name='ethernet' value='enabled'></div><span class='setting-hint' style='display:block;margin-top:4px'>Disable on boards without the ethernet module to skip the W5500 probe and leave GPIO10-15 untouched. Needs a reboot.</span></div></div>
   </div></div>
   <div class='panel' data-tab='system' style='margin-bottom:16px'>
