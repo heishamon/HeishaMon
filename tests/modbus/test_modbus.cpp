@@ -17,7 +17,10 @@ String getDataValue(char *, unsigned int index) { return readings[0][index]; }
 String getDataValueExtra(char *, unsigned int index) { return readings[1][index]; }
 String getOptDataValue(char *, unsigned int index) { return readings[2][index]; }
 bool send_command(byte *, int) { return true; }
-void log_message(char *) {}
+std::vector<std::string> logLines;
+bool installerAllowed = true;
+bool getInstallerCommandsAllowed() { return installerAllowed; }
+void log_message(char *line) { logLines.push_back(line); }
 void setRelay1(bool state) { relays[0] = state; }
 void setRelay2(bool state) { relays[1] = state; }
 bool getRelay1() { return relays[0]; }
@@ -370,6 +373,39 @@ int main() {
   call(5, 30000, 0);
   server.configure(true, true, true, false);
   server.loop(false, true);
+
+  // Installer commands while the "Installer settings" topic group is off: refused like in listen-only
+  // mode, whatever the value. The log line is written by loop(), not by the Modbus task.
+  uint16_t installerRegister = 0;
+  for (const MainCommand &command : MAIN_COMMANDS) {
+    if (strcmp(command.name, "SetDryConcrete") == 0) installerRegister = commandAddress(command.id);
+  }
+  assert(installerRegister != 0);
+  installerAllowed = false;
+  logLines.clear();
+  expectError(6, installerRegister, 1, ILLEGAL_FUNCTION);
+  expectError(6, installerRegister, uint16_t(-32768), ILLEGAL_FUNCTION);
+  expectError16(floatCommandAddress(installerRegister), floatWords(1), ILLEGAL_FUNCTION);
+  assert(logLines.empty());
+  installerAllowed = true;  // switched on before loop() runs: a refused write is still never sent
+  server.loop(false, true);
+  assert(lastCommand.empty());
+  assert(logLines == std::vector<std::string>(3, "Modbus: SetDryConcrete refused: installer commands are not allowed"));
+  installerAllowed = false;
+  call(6, 5000, 1);  // other commands are not affected
+  server.loop(false, true);
+  assert(lastCommand == "SetHeatpump" && logLines.size() == 3);
+  // With a full queue the write is still refused, only its log line is missing.
+  for (int i = 0; i < 16; ++i) call(6, 5000, 1);
+  expectError(6, installerRegister, 1, ILLEGAL_FUNCTION);
+  server.loop(false, true);
+  assert(logLines.size() == 3);
+  installerAllowed = true;
+  call(6, installerRegister, 1);
+  server.loop(false, true);
+  assert(lastCommand == "SetDryConcrete" && lastPayload == "1" && logLines.size() == 3);
+  expectError(6, installerRegister, uint16_t(-32768), ILLEGAL_DATA_VALUE);  // allowed, but the value is refused
+  lastCommand.clear();
 
   // Disabling Modbus at runtime drops queued writes; enabling it again works without a reboot.
   call(6, 5000, 1);

@@ -371,11 +371,11 @@ SET60 | SetDefrostSignal | Defrost signal, installer menu System setup; readback
 SET61 | SetInternalHeaterCapacity | Back-up heater capacity; readback TOP147. Shared byte, see below | 3, 6 or 9 (kW); the manuals list 3 / 6 / 9 kW depending on the model, a unit may offer fewer
 SET62 | SetZoneType | Zone 1 type room / pool; readback TOP146. Shared byte, see below | 0=room, 1=pool
 SET63 | SetZ1SensorSettings | Zone 1 sensor type; readback TOP111. Shared byte, see below | 0=water temperature, 1=external thermostat, 2=internal thermostat, 3=thermistor
-SET64 | SetSensorOffsetRemoteTh1 | Sensor offset Th1 (remote); readback TOP177. Shared byte, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
-SET65 | SetSensorOffsetOutdoor | Sensor offset outdoor sensor; readback TOP178. Shared byte, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
-SET66 | SetSensorOffsetReturn | Sensor offset return sensor; readback TOP193. Shared byte, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
-SET67 | SetSensorOffsetFlow | Sensor offset flow sensor; readback TOP196. Shared byte, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
-SET68 | SetSensorOffsetDhwTank | Sensor offset DHW tank sensor; readback TOP195. Shared byte, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
+SET64 | SetSensorOffsetRemoteTh1 | Sensor offset Th1 (remote); readback TOP177. Shared byte, see below. Writing it stops the compressor for some minutes, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
+SET65 | SetSensorOffsetOutdoor | Sensor offset outdoor sensor; readback TOP178. Shared byte, see below. Writing it stops the compressor for some minutes, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
+SET66 | SetSensorOffsetReturn | Sensor offset return sensor; readback TOP193. Shared byte, see below. Writing it stops the compressor for some minutes, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
+SET67 | SetSensorOffsetFlow | Sensor offset flow sensor; readback TOP196. Shared byte, see below. Writing it stops the compressor for some minutes, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
+SET68 | SetSensorOffsetDhwTank | Sensor offset DHW tank sensor; readback TOP195. Shared byte, see below. Writing it stops the compressor for some minutes, see below | -3.5..3.5 K in steps of 0.5, e.g. `-1.5` (wire range); installer menu -3..3 K
 SET69 | SetHeatingOnOutdoorTemp | Outdoor temperature for heating ON; readback TOP171. The installer menu keeps it below the heating OFF temperature (SetHeatingOffOutdoorTemp) | integer -127..127 °C (wire range); installer menu from 5 °C, below the heating OFF temperature
 SET70 | SetHeatingOnDelay | Heating ON delay time; readback TOP172 | 30..7620 minutes, multiples of 30 (wire range); installer menu 30..1440 minutes
 SET71 | SetHeatingWaterMode | Water temperature mode for heating; readback TOP76. Shared byte, see below | 0=compensation curve, 1=direct
@@ -403,7 +403,7 @@ SET92 | SetBivalentOperatingMode | Bivalent operating mode; readback TOP180. Sha
 SET93 | SetBivalentExternalPump | Bivalent external pump; readback TOP181. Shared byte, see below | 0=off, 1=on
 SET94 | SetBivalentAPStartDelay | Delay for the bivalent heat source start in advanced parallel mode; readback TOP136 | integer 1..254 minutes (wire range); no limit in the manuals, 5..250 minutes in steps of 5 seen on the test unit
 SET95 | SetBivalentAPStopDelay | Delay for the bivalent heat source stop in advanced parallel mode; readback TOP137 | integer 1..254 minutes (wire range); no limit in the manuals, 5..250 minutes in steps of 5 seen on the test unit
-SET96 | SetDryConcrete | Dry concrete (screed drying) program on / off; readback TOP144. Shared byte, see below | 0=off, 1=on
+SET96 | SetDryConcrete | Dry concrete (screed drying) program on / off; readback TOP144. Shared byte, see below. `1` switches the heat pump on, see below | 0=off, 1=on
 SET97 | SetSGReadyMode | SG ready; readback TOP149. Shared byte, see below | 0=off, 1=on, capacity, 2=on, power consumption
 SET98 | SetSGReadyHeatCapacity1 | SG ready capacity setting 1, heating; readback TOP154 | integer 0..254 % (wire range); installer menu 50..150 %
 SET99 | SetSGReadyDHWCapacity1 | SG ready capacity setting 1, DHW; readback TOP155 | integer 0..254 % (wire range); installer menu 50..150 %
@@ -425,6 +425,8 @@ SET51–SET55 require complete integer payloads; empty, malformed, out-of-range 
 Example: publish `21` to `panasonic_heat_pump/commands/SetHeatToCoolTemp`, `90` to `panasonic_heat_pump/commands/SetRoomOperationMaxTime`, or `1` to `panasonic_heat_pump/commands/SetQuietModeSchedule` (replace the base topic as configured).
 
 SET56–SET112 were tested on M series only; may work on other series, not tested there. They are installer-menu commands: HeishaMon only accepts them while the topic group "Installer settings" is switched on (Settings, Topic groups); otherwise the command is ignored and logged. SET101 is not used: the SET numbers follow the Modbus command ID + 1, and ID 100 is reserved for SetReset. The commands require complete payloads (the sensor offsets also accept one decimal `.0` or `.5`, the SG ready power limits one decimal); empty, malformed, out-of-range or invalid-step values are rejected without sending a telegram. As for SET51–SET55, the ranges above describe the nonzero protocol encoding of the field, not the installer-menu limits; the heat pump may reject or change values outside its own menu range. Where the Panasonic manuals give an installer-menu range, it is listed after the accepted range ("installer menu"); HeishaMon does not enforce it. The 0.5 K step of the sensor offsets comes from the encoding, not from the manuals. The commands do not check other settings or the heat pump state, so check the readback topic.
+
+**Side effects (seen on the M series):** writing a sensor offset (SET64–SET68) stops the compressor for some minutes (about 4 minutes on the test unit), even when the value does not change, so do not write these commands periodically. `SetDryConcrete 1` (SET96) starts the dry concrete program and switches the heat pump on.
 
 **Shared-byte commands:** bytes 5, 20, 21, 22, 24, 25, 26, 27, 28, 30, 31, 33, 34, 35, 36 and 37 hold several settings. A zero bit pair or nibble means "no change" for that field, so each command sends only its own bit pair or nibble and leaves the rest of the byte 0, like SetBivalentControl. A bit pair is sent as b01 / b10 (b11 for a third value). SetExtraPump 0 and 1 send use and mode together (nibble 0x5 / 0xA), SetExtraPump 2 sends only the use pair; SetExtraPumpMode sends only the mode pair.
 

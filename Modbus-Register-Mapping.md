@@ -30,6 +30,8 @@ A command write is only acknowledged when it will be sent:
 
 - In **listen-only** mode HeishaMon never sends commands to the heat pump, so command
   writes are answered with `ILLEGAL_FUNCTION`. The relays can still be switched.
+- Installer commands (SET56-SET112) are answered with `ILLEGAL_FUNCTION` and logged while
+  the topic group "Installer settings" is switched off (Settings, Topic groups).
 - A heat pump command value the command itself refuses (out of its range) is answered
   with `ILLEGAL_DATA_VALUE` instead of being acknowledged and dropped. Optional PCB
   values are only range-checked by the Modbus layer.

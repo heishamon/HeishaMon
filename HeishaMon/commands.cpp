@@ -50,6 +50,10 @@ void setInstallerCommandsAllowed(bool allowed) {
   installerCommandsAllowed = allowed;
 }
 
+bool getInstallerCommandsAllowed() {
+  return installerCommandsAllowed;
+}
+
 // The whole payload must be a number: an optional minus and digits, with tenths also one decimal ("3.5").
 // The value is returned as an integer, or in tenths.
 static bool strict_number(const char *msg, bool tenths, long &value) {
