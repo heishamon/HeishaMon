@@ -1322,8 +1322,14 @@ int http_parse_multipart_body(struct webserver_t *client, unsigned char *buf, ui
         case 6: {
           if(client->ptr >= 2) {
             unsigned char *ptr = strnstr(client->buffer, "\";", client->ptr);
-            if(ptr != NULL) {
-              unsigned char *ptr1 = strnstr(client->buffer, "\r\n", client->ptr);
+            unsigned char *eol = strnstr(client->buffer, "\"\r\n", client->ptr);
+            /*
+             * Only a "; on this header line belongs to this
+             * field, a later one is of the next field.
+             */
+            if(ptr != NULL && (eol == NULL || ptr < eol)) {
+              // Search from ptr like case 4 does, or they keep switching
+              unsigned char *ptr1 = strnstr(ptr, "\r\n", client->ptr-(ptr-client->buffer));
               if(ptr1 != NULL) {
                 client->substep = 4;
               } else {
