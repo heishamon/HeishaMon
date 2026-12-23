@@ -1473,7 +1473,7 @@ static int16_t vm_val_pos(int8_t pos) {
   }
 }
 
-static int32_t vm_val_posr(int8_t pos) {
+static int32_t vm_val_posr(int16_t pos) {
   return ((pos-4)/rule_max_var_bytes()*-1)-1;
 }
 
@@ -3118,6 +3118,10 @@ static int16_t rule_create(char **text, struct rules_t *obj) {
                 jmp = (struct vm_top_t *)&obj->bc.buffer[lastjmp];
                 if((int8_t)getval(jmp->b) == depth) {
                   int16_t step = getval(obj->bc.nrbytes);
+                  if(((step-lastjmp)/sizeof(struct vm_top_t))+1 > UINT8_MAX) {
+                    logprintf_P(F("ERROR: too many statements in an if block"));
+                    return -1;
+                  }
                   setval(jmp->a, ((step-lastjmp)/sizeof(struct vm_top_t))+1);
                   setval(jmp->b, 0);
                   break;
@@ -4233,6 +4237,14 @@ static int16_t rule_create(char **text, struct rules_t *obj) {
 
           bc_assign_slots(obj);
 
+          /*
+           * A bytecode operand is a signed byte
+           */
+          if((getval(obj->heap->nrbytes)-4)/rule_max_var_bytes() > INT8_MAX) {
+            logprintf_P(F("ERROR: too many different constants in one rule"));
+            return -1;
+          }
+
           loop = 0;
         } else if(type == TEND) {
           pos++;
@@ -4250,6 +4262,10 @@ static int16_t rule_create(char **text, struct rules_t *obj) {
             if(gettype(obj->bc.buffer[lastjmp]) == OP_JMP) {
               jmp = (struct vm_top_t *)&obj->bc.buffer[lastjmp];
               if((int8_t)getval(jmp->b) == depth) {
+                if(((step-lastjmp)/sizeof(struct vm_top_t)) > UINT8_MAX) {
+                  logprintf_P(F("ERROR: too many statements in an if block"));
+                  return -1;
+                }
                 setval(jmp->b, 0);
                 setval(jmp->a, ((step-lastjmp)/sizeof(struct vm_top_t)));
               }

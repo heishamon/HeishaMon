@@ -1547,6 +1547,39 @@ int handleJsonOutput(struct webserver_t *client, char* actData, char* actDataExt
 }
 
 
+// the rules are shown inside a html element, so < and & in a rule may not be read as html
+static const char *htmlReplacement(char c) {
+  if (c == '<') return "&lt;";
+  if (c == '>') return "&gt;";
+  if (c == '&') return "&amp;";
+  return NULL;
+}
+
+static void sendRulesText(struct webserver_t *client, const char *content, uint16_t len) {
+  uint16_t htmlLen = 0;
+  for (uint16_t i = 0; i < len; i++) {
+    const char *replacement = htmlReplacement(content[i]);
+    htmlLen += replacement ? strlen(replacement) : 1;
+  }
+  char *html = (char *)malloc(htmlLen); // not on the stack, the ESP8266 has too little of it left here
+  if (html == NULL) {
+    ESP.restart(); // same as webserver_send_content() does without memory
+    exit(-1);
+  }
+  uint16_t pos = 0;
+  for (uint16_t i = 0; i < len; i++) {
+    const char *replacement = htmlReplacement(content[i]);
+    if (replacement) {
+      memcpy(&html[pos], replacement, strlen(replacement));
+      pos += strlen(replacement);
+    } else {
+      html[pos++] = content[i];
+    }
+  }
+  webserver_send_content(client, html, htmlLen);
+  free(html);
+}
+
 int showRules(struct webserver_t *client) {
   uint16_t len = 0, len1 = 0;
 
@@ -1581,7 +1614,7 @@ int showRules(struct webserver_t *client) {
       }
 
       if (len1 > 0) {
-        webserver_send_content(client, content, len1);
+        sendRulesText(client, content, len1);
         if (len1 < BUFFER_SIZE || client->content * BUFFER_SIZE == len) {
           if (f) {
             if (*f) {

@@ -260,7 +260,7 @@ unsigned int set_smart_grid_mode(char *msg, char *log_msg) {
   String set_pcb_string(msg);
   int set_pcb_value = set_pcb_string.toInt();
 
-  if (set_pcb_value < 4) {
+  if (set_pcb_value >= 0 && set_pcb_value < 4) {
     return set_byte_6(set_pcb_value, 0b11, 4, log_msg, __FUNCTION__);
   } else {
     return 0;
@@ -271,7 +271,7 @@ unsigned int set_external_thermostat_1_state(char *msg, char *log_msg) {
   String set_pcb_string(msg);
   int set_pcb_value = set_pcb_string.toInt();
 
-  if (set_pcb_value < 4) {
+  if (set_pcb_value >= 0 && set_pcb_value < 4) {
     return set_byte_6(set_pcb_value, 0b11, 2, log_msg, __FUNCTION__);
   } else {
     return 0;
@@ -282,7 +282,7 @@ unsigned int set_external_thermostat_2_state(char *msg, char *log_msg) {
   String set_pcb_string(msg);
   int set_pcb_value = set_pcb_string.toInt();
 
-  if (set_pcb_value < 4) {
+  if (set_pcb_value >= 0 && set_pcb_value < 4) {
     return set_byte_6(set_pcb_value, 0b11, 0, log_msg, __FUNCTION__);
   } else {
     return 0;

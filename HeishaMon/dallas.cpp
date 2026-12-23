@@ -208,14 +208,19 @@ void dallasLoop(PubSubClient &mqtt_client, void (*log_message)(char*), char* mqt
 
 // one sensor object, used for the full list and for /json?1wire=<address or alias>
 void dallasJsonSensor(struct webserver_t *client, int i) {
-  char str[64];
+  char str[sizeof(actDallasData[i].alias) * 2]; // each character of the alias can need a backslash
   webserver_send_content_P(client, PSTR("{\"Sensor\":\""), 11);
   webserver_send_content(client, actDallasData[i].address, strlen(actDallasData[i].address));
   webserver_send_content_P(client, PSTR("\",\"Temperature\":"), 16);
   dtostrf(actDallasData[i].temperature, 0, 2, str);
   webserver_send_content(client, str, strlen(str));
   webserver_send_content_P(client, PSTR(",\"Alias\":\""), 10);
-  webserver_send_content(client, actDallasData[i].alias, strlen(actDallasData[i].alias));
+  size_t len = 0;
+  for (const char *c = actDallasData[i].alias; *c != '\0'; c++) { // the alias is free text, so escape it
+    if (*c == '"' || *c == '\\') str[len++] = '\\';
+    str[len++] = ((unsigned char)*c < 0x20) ? ' ' : *c;
+  }
+  webserver_send_content(client, str, len);
   webserver_send_content_P(client, PSTR("\",\"Offset\":"), 11);
   dtostrf(actDallasData[i].offset, 0, 1, str);
   webserver_send_content(client, str, strlen(str));
