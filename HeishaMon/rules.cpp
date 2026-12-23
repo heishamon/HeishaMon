@@ -375,7 +375,7 @@ static int8_t event_cb(struct rules_t *obj, char *name) {
   int8_t nr = rule_by_name(rules, nrrules, name);
   if(nr == -1) {
     char msg[100];
-    sprintf_P((char *)&msg, PSTR("Rule block '%s' not found"), name);
+    snprintf_P(msg, sizeof(msg), PSTR("Rule block '%s' not found"), name);
     log_message(msg);
     return -1;
   }
@@ -965,6 +965,11 @@ int rules_parse(char *file) {
     }
 
     File frules = LittleFS.open(file, "r");
+    if (frules.size() > MEMPOOL_SIZE - 5) { // the ruleset text is loaded at the end of the mempool, so it has to fit in there
+      logprintf_P(F("Ruleset is too large: %d bytes, maximum is %d"), (int)frules.size(), (int)(MEMPOOL_SIZE - 5));
+      frules.close();
+      return -1;
+    }
     parsing = 1;
 
     if(nrrules > 0) {
