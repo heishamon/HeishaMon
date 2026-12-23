@@ -95,6 +95,16 @@ Assuming that bytes from #129 to #138 are unique for each model of Aquarea heat 
 |88 | E2 D5 0C 67 00 83 92 0D 29 98 | WH-ADC0509L3E5AN | WH-WDG09LE5 | KIT-ADC09L3E5AN | 9 | 1ph | HP - All-In-One L-series |
 |89 | 12 D7 0C 98 14 35 94 0D 84 10 | WH-SDC0316M9E8 | WH-WXG12ME8 | KIT-SDCWXG12 | 12 | 3ph | T-CAP - M-series |
 |90 | E2 D5 0D 99 94 02 D6 0F 68 95 | WH-ADC0309K3E5 | WH-UDZ09KE5 | KIT-ADC09K3E5 | 9 | 1ph | HP - All-In-One K-series |
+|91 | E2 D5 0C 29 99 83 92 0D 29 98 | WH-ADC0509L3E5 | WH-WDG09LE5 | KIT-ADC09L3E5 | 9 | 1ph | HP - All-In-One L-series - revised model |
+|92 | E2 D5 0B 34 99 83 92 0D 27 98 | WH-SDC0509L3E5 | WH-WDG05LE5 | KIT-WC05L3E5 | 5 | 1ph | HP - split L-series 3kW elec heating - revised model |
+|93 | E2 D5 0B 34 99 83 92 0D 28 98 | WH-SDC0509L3E5 | WH-WDG07LE5 | KIT-WC07L3E5 | 7 | 1ph | HP - split L-series 3kW elec heating - revised model |
+|94 | E2 D5 0D 15 95 43 D6 0E 72 95 | WH-SXC12K9E8 | WH-UXZ12KE8 | KIT-WXC12K9E8 | 12 | 3ph | T-CAP - split K-series R32 |
+|95 | 12 D7 0E 85 11 39 94 0F 85 10 | Monoblock | WH-WXG16ME8 | Monoblock | 16 | 3ph | T-CAP - M-series |
+|96 | E2 CF 0B 75 09 12 D0 0B 10 11 | WH-ADC1216H6E5 | WH-UD12HE5 | KIT-ADC12HE5 | 12 | 1ph | HP - All-In-One |
+|97 | E2 CF 0C 88 05 12 D0 0C 97 05 | WH-SDC09H3E8 | WH-UD09HE8 | KIT-WC09H3E8 | 9 | 3ph | HP - new version |
+|98 | E2 CF 0B 82 05 12 D0 0B 91 05 | WH-SQC09H3E8 | WH-UQ09HE8 | KIT-WQC09H3E8 | 9 | 3ph | T-CAP - Super Quiet |
+|99 | E2 CF 0C 74 09 12 D0 0B 91 05 | WH-ADC0916H9E8 | WH-UQ09HE8 | KIT-AQC9HE8 | 9 | 3ph | T-CAP - All-In-One |
+|100 | E2 D5 0D 99 94 02 D6 0F 66 95 | WH-ADC0309K3E5 | WH-UDZ05KE5 | KIT-ADC05K3E5 | 5 | 1ph | HP - All-In-One K-series |
 All bytes are used for Heat Pump model identification in the code.
 
 Note: These are the heat pump types that users have verified and reported back the model. HeishaMon should work with all H,J and M generation Aquarea heat pumps.
