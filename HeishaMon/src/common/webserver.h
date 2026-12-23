@@ -124,6 +124,7 @@ typedef struct webserver_t {
   uint8_t reqtype:1;
   uint8_t async:1;
   uint8_t method:1;
+  uint8_t crosssite:1; // request was refused because it came from another website
   uint8_t chunked:4;
   uint8_t step:4;
   uint8_t substep:4;
@@ -144,6 +145,8 @@ typedef struct webserver_t {
     char *boundary;
     char *websockkey;
   } data;
+  char *host;   // Host and Origin header, only kept while the headers are read
+  char *origin;
   void *userdata;
 } webserver_t;
 

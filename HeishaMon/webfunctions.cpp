@@ -913,6 +913,8 @@ int saveSettings(struct webserver_t *client, settingsStruct *heishamonSettings) 
 
   if (mqtt_password != NULL && passwordWasChanged(mqtt_password) ) {
     jsonDoc[F("mqtt_password")] = mqtt_password;
+  } else if (strcmp(jsonDoc[F("mqtt_server")] | "", heishamonSettings->mqtt_server) != 0) {
+    jsonDoc[F("mqtt_password")] = ""; // never send the stored password to another server
   }
 
   saveJsonToFile(jsonDoc, "/config.json"); //save to config file
