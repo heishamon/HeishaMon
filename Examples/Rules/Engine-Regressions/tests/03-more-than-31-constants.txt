@@ -1,0 +1,12 @@
+# The heap offset of a constant was passed in a signed byte, so from the
+# 32nd different constant in one rule (offset 128) a value was silently
+# replaced by another one.
+boot
+set DHW_Temp 40
+expectcmd SetDHWTemp 232
+expectcmd SetDHWTemp 268
+set DHW_Temp 55
+expectcmd SetDHWTemp 232
+expectcmd SetDHWTemp 268
+expectcmd SetDHWTemp 64
+expectnone
