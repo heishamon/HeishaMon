@@ -81,6 +81,7 @@ struct WriteRequest {
   uint16_t address;  // relay number for a coil, else the int16 command register
   bool coilOn;
   char payload[16];  // command value as MQTT payload, already validated and scaled
+  bool refused;      // refused installer command: loop() only logs it, it is never sent
 };
 
 constexpr size_t WRITE_QUEUE_SIZE = 16;
@@ -171,7 +172,7 @@ enum class CommandWriteResult {
   InvalidAddress,
   UnsupportedValue,
   Unavailable,
-  Refused,  // listen-only mode: commands are never sent to the heat pump
+  Refused,  // listen-only mode, or an installer command while those are not allowed
   Busy
 };
 
@@ -477,23 +478,31 @@ bool dequeueWrite(WriteRequest &request) {
   return true;
 }
 
+bool findMainCommand(const char *name, cmdStruct &command) {
+  for (unsigned int i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+    memcpy_P(&command, &commands[i], sizeof(command));
+    if (strcmp(name, command.name) == 0) return true;
+  }
+  return false;
+}
+
+bool isInstallerCommand(const char *name) {
+  cmdStruct command;
+  return findMainCommand(name, command) && (command.flags & CMD_INSTALLER);
+}
+
 // heatpump_command() only builds a command buffer from the payload (no side effects), so it
 // can run here to reject a value the command would refuse (length 0) before it is acknowledged.
 // Optional PCB setters change the shared optionalPCBQuery directly, so those are only checked in loop().
 bool mainCommandAccepts(const char *name, const char *payload) {
-  for (unsigned int i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
-    cmdStruct command;
-    memcpy_P(&command, &commands[i], sizeof(command));
-    if (strcmp(name, command.name) == 0) {
-      unsigned char cmd[256];
-      char logMsg[256];
-      char value[16];
-      strncpy(value, payload, sizeof(value) - 1);
-      value[sizeof(value) - 1] = '\0';
-      return heatpump_command(&command, value, cmd, logMsg) > 0;
-    }
-  }
-  return false;
+  cmdStruct command;
+  if (!findMainCommand(name, command)) return false;
+  unsigned char cmd[256];
+  char logMsg[256];
+  char value[16];
+  strncpy(value, payload, sizeof(value) - 1);
+  value[sizeof(value) - 1] = '\0';
+  return heatpump_command(&command, value, cmd, logMsg) > 0;
 }
 
 // Runs in the async task: only validates and queues, the command is executed by loop().
@@ -518,7 +527,13 @@ CommandWriteResult handleWriteCommand(uint16_t commandRegister, uint16_t registe
     return CommandWriteResult::Refused;
   }
 
-  WriteRequest request = { false, commandRegister, false, { 0 } };
+  // Log from loop(): log_message() publishes to MQTT and the websocket, which is not safe in this task.
+  if (!target.optional && isInstallerCommand(target.name) && !getInstallerCommandsAllowed()) {
+    enqueueWrite({ false, commandRegister, false, { 0 }, true });  // queue full: refused without a log line
+    return CommandWriteResult::Refused;
+  }
+
+  WriteRequest request = { false, commandRegister, false, { 0 }, false };
   const bool valid = isFloat ? floatToPayload(target, registerValue, second, request.payload, sizeof(request.payload))
                              : int16ToPayload(target, registerValue, request.payload, sizeof(request.payload));
   if (!valid || (!target.optional && !mainCommandAccepts(target.name, request.payload))) {
@@ -537,6 +552,13 @@ void executeWrite(const WriteRequest &request) {
 
   CommandTarget target;
   if (!resolveCommand(request.address, target)) {
+    return;
+  }
+
+  if (request.refused) {
+    char logMsg[96];
+    snprintf(logMsg, sizeof(logMsg), "Modbus: %s refused: installer commands are not allowed", target.name);
+    log_message(logMsg);
     return;
   }
 
@@ -820,7 +842,7 @@ ModbusMessage HeishaModbusServer::FC_05(ModbusMessage request) {
     response.setError(request.getServerID(), request.getFunctionCode(), ILLEGAL_DATA_ADDRESS);
   } else if (state != 0x0000 && state != 0xFF00) {
     response.setError(request.getServerID(), request.getFunctionCode(), ILLEGAL_DATA_VALUE);
-  } else if (!enqueueWrite({ true, static_cast<uint16_t>(start - COIL_BASE), state == 0xFF00, { 0 } })) {
+  } else if (!enqueueWrite({ true, static_cast<uint16_t>(start - COIL_BASE), state == 0xFF00, { 0 }, false })) {
     response.setError(request.getServerID(), request.getFunctionCode(), SERVER_DEVICE_BUSY);
   } else {
     response = ECHO_RESPONSE;
