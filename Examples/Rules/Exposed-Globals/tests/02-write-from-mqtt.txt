@@ -19,6 +19,10 @@ set Main_Outlet_Temp 34
 publish
 expectpub raised 1
 expectcmd SetZ1HeatRequestTemperature 2
+# An exponent, as floats are published (%g).
+write maxTemp 3.25e1
+publish
+expectpub maxTemp 32.5
 # The confirmation is the float as the rules hold it (18 bits of mantissa).
 write maxTemp 8.19999
 publish

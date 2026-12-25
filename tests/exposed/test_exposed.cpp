@@ -47,7 +47,23 @@ static void test_parse_number() {
   CHECK(parse_number("on", &i, &f) == 0);
   CHECK(parse_number(NULL, &i, &f) == 0);
   CHECK(parse_number("1.2.3", &i, &f) == 0);
-  CHECK(parse_number("1e3", &i, &f) == 0);
+  // an exponent, as %g publishes it: e or E, an optional sign, digits
+  CHECK(parse_number("1e3", &i, &f) == VINTEGER && i == 1000);
+  CHECK(parse_number("2e+06", &i, &f) == VINTEGER && i == 2000000);
+  CHECK(parse_number("-2E3", &i, &f) == VINTEGER && i == -2000);
+  CHECK(parse_number("2.5e-1", &i, &f) == VFLOAT && f == 0.25f);
+  CHECK(parse_number("8.388607e6", &i, &f) == VINTEGER && i == 8388607);
+  CHECK(parse_number("1.e2", &i, &f) == VINTEGER && i == 100);
+  // the range is that of the value, also with an exponent
+  CHECK(parse_number("9e+06", &i, &f) == 0);
+  CHECK(parse_number("1e99999", &i, &f) == 0);
+  CHECK(parse_number("9e", &i, &f) == 0);
+  CHECK(parse_number("9e+", &i, &f) == 0);
+  CHECK(parse_number("e6", &i, &f) == 0);
+  CHECK(parse_number(".e2", &i, &f) == 0);
+  CHECK(parse_number("1e3.5", &i, &f) == 0);
+  CHECK(parse_number("1e3e4", &i, &f) == 0);
+  CHECK(parse_number("1e 3", &i, &f) == 0);
   CHECK(parse_number(" 1", &i, &f) == 0);
   CHECK(parse_number("1-", &i, &f) == 0);
   CHECK(parse_number("--1", &i, &f) == 0);

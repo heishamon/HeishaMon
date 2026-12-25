@@ -42,7 +42,8 @@ int8_t check_is_number(const char *str) {
 }
 
 uint8_t parse_number(const char *str, int *i, float *f) {
-  // optional '-', then digits with at most one '.', at least one digit
+  // optional '-', then digits with at most one '.', at least one digit, then
+  // an optional exponent
   const char *p = str;
   uint8_t digits = 0, dots = 0;
   if (p == NULL) {
@@ -57,10 +58,26 @@ uint8_t parse_number(const char *str, int *i, float *f) {
     } else if (*p == '.' && dots == 0) {
       dots++;
     } else {
-      return 0;
+      break;
     }
   }
   if (digits == 0) {
+    return 0;
+  }
+  if (*p == 'e' || *p == 'E') {
+    // as %g publishes a float: e, an optional sign, at least one digit
+    p++;
+    if (*p == '-' || *p == '+') {
+      p++;
+    }
+    if (!isdigit((unsigned char)*p)) {
+      return 0;
+    }
+    while (isdigit((unsigned char)*p)) {
+      p++;
+    }
+  }
+  if (*p != '\0') {
     return 0;
   }
   double d = atof(str), whole = 0;
