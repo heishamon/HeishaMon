@@ -1,0 +1,73 @@
+/*
+  Number parsing shared by the rules glue and the exposed rules globals.
+*/
+
+#include <ctype.h>
+#include <limits.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "number.h"
+
+int8_t check_is_number(const char *str) {
+  uint16_t pos = 0, nrdot = 0;
+  size_t len = strlen(str);
+
+  if (len == 0) {
+    return -1; // Empty string is not a number.
+  }
+
+  // Check the first character (optional '-' or a digit).
+  if (str[0] != '-' && !isdigit((unsigned char)str[0])) {
+    return -1;
+  }
+
+  // Traverse the rest of the string.
+  for (pos = 1; pos < len; pos++) {
+    char current = str[pos];
+
+    if (current == '.') {
+      nrdot++;
+      if (nrdot > 1) {
+        return -1; // More than one dot.
+      }
+    } else if (!isdigit((unsigned char)current)) {
+      return -1; // Non-digit, non-dot character.
+    }
+  }
+
+  // Valid number if all checks pass.
+  return 0;
+}
+
+uint8_t parse_number(const char *str, int *i, float *f) {
+  // optional '-', then digits with at most one '.', at least one digit
+  const char *p = str;
+  uint8_t digits = 0, dots = 0;
+  if (p == NULL) {
+    return 0;
+  }
+  if (*p == '-') {
+    p++;
+  }
+  for (; *p != '\0'; p++) {
+    if (isdigit((unsigned char)*p)) {
+      digits++;
+    } else if (*p == '.' && dots == 0) {
+      dots++;
+    } else {
+      return 0;
+    }
+  }
+  if (digits == 0) {
+    return 0;
+  }
+  double d = atof(str), whole = 0;
+  if (modf(d, &whole) == 0 && d >= INT_MIN && d <= INT_MAX) {
+    *i = (int)d;
+    return VINTEGER;
+  }
+  *f = (float)d;
+  return VFLOAT;
+}

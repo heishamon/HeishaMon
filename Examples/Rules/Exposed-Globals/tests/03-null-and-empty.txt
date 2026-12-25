@@ -1,0 +1,38 @@
+# NULL, empty text and NaN publish an empty retained payload: it clears rules/write/<name>.
+# An empty MQTT message on rules/read/<name> sets a numeric !name to NULL.
+# (expectpub <name> without a value: an empty payload)
+boot
+publish
+expectpub maxTemp 30
+expectpub raised 0
+set Main_Inlet_Temp 45
+publish
+expectpub label hot
+# Empty text clears the topic.
+set Main_Inlet_Temp 30
+publish
+expectpub label
+# NULL after empty text is a change of type: cleared again.
+set Main_Inlet_Temp 10
+publish
+expectpub label
+# Still NULL: nothing to publish.
+set Main_Inlet_Temp 5
+publish
+expectnopub
+# An empty write sets NULL and clears the topic as confirmation.
+write maxTemp
+publish
+expectpub maxTemp
+vars
+# A number sets it again.
+write maxTemp 31
+publish
+expectpub maxTemp 31
+# A !name holding text is not set from MQTT, not even to NULL.
+set Main_Inlet_Temp 45
+publish
+expectpub label hot
+write label
+publish
+expectnopub

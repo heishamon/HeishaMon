@@ -1,0 +1,29 @@
+# MQTT rules/read/<name> sets an existing numeric !global; the rules use the new value from their next run.
+boot
+publish
+expectpub maxTemp 30
+expectpub raised 0
+write maxTemp 35
+publish
+expectpub maxTemp 35
+# 33 is above the old 30 but not above the new 35.
+set Main_Outlet_Temp 33
+publish
+expectnopub
+expectnone
+# A fraction becomes a float.
+write maxTemp 32.5
+publish
+expectpub maxTemp 32.5
+set Main_Outlet_Temp 34
+publish
+expectpub raised 1
+expectcmd SetZ1HeatRequestTemperature 2
+# Ignored: unknown names, #globals, and payloads that are no number.
+write unknown 1
+write count 5
+write maxTemp on
+write maxTemp 1,5
+write maxTemp -
+publish
+expectnopub
