@@ -23,3 +23,11 @@ void float2uint32(float in, uint32_t *out) {
   } pun = { .from = in };
   *out = pun.to;
 }
+
+// Veltkamp-Dekker algorithm
+float float32to27(float f) {
+  uint8_t bits = 5; // remove 8 bits
+  float factor = (float)((1u << bits) + 1u);
+  float c = factor * f;
+  return (c-(c-f));
+}

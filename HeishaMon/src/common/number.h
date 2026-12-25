@@ -19,8 +19,9 @@ int8_t check_is_number(const char *str);
 #define RULES_INT_MAX 8388607
 
 // a plain decimal number as a rules value: VINTEGER in *i when it is whole,
-// else VFLOAT in *f; 0 when str is no number (also "", "-" and "-.") or a whole
-// number outside RULES_INT_MIN..RULES_INT_MAX
+// else VFLOAT in *f, rounded to the rules' 18 bits of mantissa; 0 when str is
+// no number (also "", "-" and "-.") or a whole number outside
+// RULES_INT_MIN..RULES_INT_MAX
 uint8_t parse_number(const char *str, int *i, float *f);
 
 #endif

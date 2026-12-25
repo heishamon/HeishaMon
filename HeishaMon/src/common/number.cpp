@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "number.h"
+#include "uint32float.h"
 
 int8_t check_is_number(const char *str) {
   uint16_t pos = 0, nrdot = 0;
@@ -70,6 +71,6 @@ uint8_t parse_number(const char *str, int *i, float *f) {
     *i = (int)d;
     return VINTEGER;
   }
-  *f = (float)d;
+  *f = float32to27((float)d);
   return VFLOAT;
 }

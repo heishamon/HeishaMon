@@ -16,5 +16,6 @@ if not compiler:
     raise SystemExit("clang++ or g++ is required")
 executable = OUT / "test_exposed"
 subprocess.run([compiler, "-std=c++17", "-Wall", str(HERE / "test_exposed.cpp"),
-                str(ROOT / "HeishaMon/src/common/exposed.cpp"), str(ROOT / "HeishaMon/src/common/number.cpp"), "-o", str(executable)], check=True)
+                str(ROOT / "HeishaMon/src/common/exposed.cpp"), str(ROOT / "HeishaMon/src/common/number.cpp"),
+                str(ROOT / "HeishaMon/src/common/uint32float.cpp"), "-o", str(executable)], check=True)
 subprocess.run([str(executable)], check=True)

@@ -64,6 +64,10 @@ static void test_parse_number() {
   CHECK(parse_number("2147483648", &i, &f) == 0);
   // a fraction stays a float
   CHECK(parse_number("8388607.5", &i, &f) == VFLOAT);
+  // a float as the rules hold it: 18 bits of mantissa, rounded to nearest
+  CHECK(parse_number("8.19999", &i, &f) == VFLOAT && f == 268697.0f / 32768);
+  CHECK(parse_number("-8.19999", &i, &f) == VFLOAT && f == -268697.0f / 32768);
+  CHECK(parse_number("27.25", &i, &f) == VFLOAT && f == 27.25f);
 }
 
 static void test_parse() {
