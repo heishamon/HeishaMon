@@ -38,8 +38,8 @@ static void test_parse_number() {
   CHECK(parse_number("-3", &i, &f) == VINTEGER && i == -3);
   CHECK(parse_number("2.0", &i, &f) == VINTEGER && i == 2);
   CHECK(parse_number("-0.5", &i, &f) == VFLOAT && f == -0.5f);
-  // beyond int: float
-  CHECK(parse_number("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);
+  // a whole number beyond the rules' 24-bit integers is refused, not rounded
+  CHECK(parse_number("3000000000", &i, &f) == 0);
   // no number; what empty means is up to the caller
   CHECK(parse_number("", &i, &f) == 0);
   CHECK(parse_number("-", &i, &f) == 0);
@@ -55,10 +55,15 @@ static void test_parse_number() {
   CHECK(parse_number("-.5", &i, &f) == VFLOAT && f == -0.5f);
   CHECK(parse_number("5.", &i, &f) == VINTEGER && i == 5);
   CHECK(parse_number("-0", &i, &f) == VINTEGER && i == 0);
-  CHECK(parse_number("2147483647", &i, &f) == VINTEGER && i == 2147483647);
-  CHECK(parse_number("-2147483648", &i, &f) == VINTEGER &&
-        i == -2147483647 - 1);
-  CHECK(parse_number("2147483648", &i, &f) == VFLOAT);
+  CHECK(parse_number("8388607", &i, &f) == VINTEGER && i == 8388607);
+  CHECK(parse_number("-8388608", &i, &f) == VINTEGER && i == -8388608);
+  CHECK(parse_number("8388607.0", &i, &f) == VINTEGER && i == 8388607);
+  CHECK(parse_number("8388608", &i, &f) == 0);
+  CHECK(parse_number("-8388609", &i, &f) == 0);
+  CHECK(parse_number("8388608.0", &i, &f) == 0);
+  CHECK(parse_number("2147483648", &i, &f) == 0);
+  // a fraction stays a float
+  CHECK(parse_number("8388607.5", &i, &f) == VFLOAT);
 }
 
 static void test_parse() {
@@ -70,8 +75,8 @@ static void test_parse() {
   CHECK(exposed_parse("2.0", &i, &f) == VINTEGER && i == 2);
   CHECK(exposed_parse("-0.5", &i, &f) == VFLOAT && f == -0.5f);
   CHECK(exposed_parse("27.25", &i, &f) == VFLOAT && f == 27.25f);
-  // beyond int: float
-  CHECK(exposed_parse("3000000000", &i, &f) == VFLOAT && f == 3000000000.0f);
+  // a whole number beyond the rules' 24-bit integers is refused
+  CHECK(exposed_parse("8388608", &i, &f) == 0);
   // an empty message sets NULL
   CHECK(exposed_parse("", &i, &f) == VNULL);
   CHECK(exposed_parse("-", &i, &f) == 0);

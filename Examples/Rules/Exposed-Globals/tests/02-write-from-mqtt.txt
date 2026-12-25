@@ -27,3 +27,15 @@ write maxTemp 1,5
 write maxTemp -
 publish
 expectnopub
+# The rules hold integers of 24 bits: whole numbers outside -8388608..8388607 are ignored, not rounded.
+write maxTemp 8388608
+write maxTemp -8388609
+write maxTemp 3000000000
+publish
+expectnopub
+write maxTemp 8388607
+publish
+expectpub maxTemp 8388607
+write maxTemp -8388608
+publish
+expectpub maxTemp -8388608

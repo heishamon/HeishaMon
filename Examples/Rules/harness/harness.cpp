@@ -55,6 +55,7 @@
 #include "src/common/mem.h"
 #include "src/common/strnicmp.h"
 #include "src/common/exposed.h"
+#include "src/common/number.h"
 
 #include "valid_names.h"
 
@@ -348,7 +349,10 @@ static void publish_exposed(void) {
     kv.second.changed = 0;
     char value[64];
     const Value &v = kv.second;
-    if(exposed_format(v.type, v.i, v.f, v.type == VCHAR ? v.s.c_str() : NULL, value, sizeof(value)) < 0) continue;
+    if(exposed_format(v.type, v.i, v.f, v.type == VCHAR ? v.s.c_str() : NULL, value, sizeof(value)) < 0) {
+      printf("[t=%.0f] PUB rules/write/%s skipped: text too long\n", vclock, &kv.first[1]);
+      continue;
+    }
     printf("[t=%.0f] PUB rules/write/%s = %s\n", vclock, &kv.first[1], value);
     unchecked_pubs.push_back({ &kv.first[1], value });
   }
@@ -369,7 +373,7 @@ static void write_exposed(const char *name, const char *payload) {
   float f = 0;
   uint8_t type = exposed_parse(payload, &i, &f);
   if(type == 0) {
-    printf("[t=%.0f] WRITE !%s ignored: '%s' is no number\n", vclock, name, payload);
+    printf("[t=%.0f] WRITE !%s ignored: invalid number '%s'\n", vclock, name, payload);
     return;
   }
   it->second.type = type;

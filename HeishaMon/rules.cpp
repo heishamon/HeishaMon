@@ -811,7 +811,9 @@ void rules_publish_exposed(void) {
     }
     char value[64];
     if(exposed_format(array->type, array->val.i, array->val.f, array->type == VCHAR ? array->val.s : NULL, value, sizeof(value)) < 0) {
-      array->changed = 0; // too long: nothing to publish (NULL publishes an empty payload, which clears it)
+      // too long: the old retained value stays (NULL publishes an empty payload, which clears it)
+      logprintf_P(F("rules: !%s not published, text too long"), &array->key[1]);
+      array->changed = 0;
       continue;
     }
     if(!mqttPublishRulesValue(&array->key[1], value)) {
@@ -846,7 +848,7 @@ int8_t rules_set_exposed(const char *name, const char *payload) {
     } else if(type == VNULL) {
       array->val.n = NULL; // an empty message
     } else {
-      logprintf_P(F("rules: !%s not set from MQTT, '%s' is no number"), name, payload);
+      logprintf_P(F("rules: !%s not set from MQTT, invalid number '%s'"), name, payload);
       return -1;
     }
     array->type = type;
@@ -856,6 +858,12 @@ int8_t rules_set_exposed(const char *name, const char *payload) {
   }
   logprintf_P(F("rules: !%s not set from MQTT, no such variable"), name);
   return -1;
+}
+
+// the globals' keys point into the rules: free them together with the rules
+static void rules_free_globals(void) {
+  FREE(global_varstack.array);
+  global_varstack.nr = 0;
 }
 
 static void rules_free_stack(void) {
@@ -1019,12 +1027,7 @@ int rules_parse(char *file) {
     if(nrrules > 0) {
       rules_free_stack();
       rules_gc(&rules, &nrrules);
-
-      struct varstack_t *table = (struct varstack_t *)&global_varstack;
-      if(table->array != NULL) {
-        FREE(table->array);
-      }
-      table->nr = 0;
+      rules_free_globals();
     }
     memset(mempool, 0, MEMPOOL_SIZE);
 
@@ -1073,11 +1076,7 @@ int rules_parse(char *file) {
       FREE(node);
     }
 
-    struct varstack_t *table = (struct varstack_t *)&global_varstack;
-    if(table->array != NULL) {
-      FREE(table->array);
-    }
-    table->nr = 0;
+    rules_free_globals();
 
     if(ret == -1) {
       if(nrrules > 0) {
@@ -1160,6 +1159,7 @@ void rules_deinitialize() {
       rules_gc(&rules, &nrrules);
 	  rules_free_stack();
     }
+    rules_free_globals();
 
 
     // set this to NULL so a new initialize can start if necessary. 

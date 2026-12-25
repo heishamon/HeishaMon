@@ -36,3 +36,7 @@ expectpub label hot
 write label
 publish
 expectnopub
+# Text longer than 63 characters is not published (logged); the old retained value stays.
+set Main_Inlet_Temp 65
+publish
+expectnopub

@@ -3,7 +3,6 @@
 */
 
 #include <ctype.h>
-#include <limits.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,7 +63,10 @@ uint8_t parse_number(const char *str, int *i, float *f) {
     return 0;
   }
   double d = atof(str), whole = 0;
-  if (modf(d, &whole) == 0 && d >= INT_MIN && d <= INT_MAX) {
+  if (modf(d, &whole) == 0) {
+    if (d < RULES_INT_MIN || d > RULES_INT_MAX) {
+      return 0; // the rules would see another number
+    }
     *i = (int)d;
     return VINTEGER;
   }

@@ -14,9 +14,13 @@
 // convert the value themselves: remove it once they use parse_number.
 int8_t check_is_number(const char *str);
 
-// a plain decimal number as a rules value: VINTEGER in *i when it is whole and
-// fits an int, else VFLOAT in *f; 0 when str is no number (also "", "-" and
-// "-.")
+// the rules engine holds an integer in 24 bits
+#define RULES_INT_MIN (-8388608)
+#define RULES_INT_MAX 8388607
+
+// a plain decimal number as a rules value: VINTEGER in *i when it is whole,
+// else VFLOAT in *f; 0 when str is no number (also "", "-" and "-.") or a whole
+// number outside RULES_INT_MIN..RULES_INT_MAX
 uint8_t parse_number(const char *str, int *i, float *f);
 
 #endif

@@ -35,7 +35,7 @@ EOF
   "$SRC"/src/rules/rules.cpp "$SRC"/src/rules/function.cpp "$SRC"/src/rules/operator.cpp \
   "$SRC"/src/rules/functions/*.cpp \
   "$SRC"/src/common/mem.cpp "$SRC"/src/common/uint32float.cpp "$SRC"/src/common/strnicmp.cpp \
-  "$SRC"/src/common/exposed.cpp \
+  "$SRC"/src/common/exposed.cpp "$SRC"/src/common/number.cpp \
   -o "$DIR/harness"
 
 echo "built: $DIR/harness"
