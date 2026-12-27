@@ -1,0 +1,28 @@
+# !globals are published on rules/write/<name> when they change, never #globals.
+# Boot creates both !globals: both are published once.
+boot
+publish
+expectpub maxTemp 30
+expectpub raised 0
+# The rule assigns !raised = 0 again: same value, nothing to publish, and #count is never published.
+set Main_Outlet_Temp 28
+publish
+expectnopub
+expectnone
+# Above !maxTemp: !raised changes to 1.
+set Main_Outlet_Temp 31
+publish
+expectpub raised 1
+expectcmd SetZ1HeatRequestTemperature 2
+# Two changes before the next publish: only the latest value goes out.
+set Main_Outlet_Temp 29
+set Main_Outlet_Temp 32
+publish
+expectpub raised 1
+expectcmd SetZ1HeatRequestTemperature 2
+# Reconnect or periodic resend: every !global again.
+republish
+publish
+expectpub maxTemp 30
+expectpub raised 1
+expectnopub

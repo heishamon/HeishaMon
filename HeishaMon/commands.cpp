@@ -18,6 +18,8 @@ const char* mqtt_topic_pcbvalues PROGMEM = "optional";
 const char* mqtt_topic_1wire PROGMEM = "1wire";
 const char* mqtt_topic_s0 PROGMEM = "s0";
 const char* mqtt_logtopic PROGMEM = "log";
+const char* mqtt_topic_rules_write PROGMEM = "rules/write"; // exposed rules globals (!name), retained
+const char* mqtt_topic_rules_read PROGMEM = "rules/read";   // sets an existing !name
 
 const char* mqtt_willtopic PROGMEM = "LWT";
 const char* mqtt_iptopic PROGMEM = "ip";

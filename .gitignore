@@ -16,3 +16,4 @@ firmware.asm
 *.elf
 
 binaries/prepare_release.bat
+tests/exposed/build

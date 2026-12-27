@@ -25,6 +25,8 @@ extern const char* mqtt_topic_1wire;
 extern const char* mqtt_topic_s0;
 extern const char* mqtt_topic_pcb;
 extern const char* mqtt_logtopic;
+extern const char* mqtt_topic_rules_write;
+extern const char* mqtt_topic_rules_read;
 extern const char* mqtt_willtopic;
 extern const char* mqtt_iptopic;
 extern const char* mqtt_send_raw_value_topic;

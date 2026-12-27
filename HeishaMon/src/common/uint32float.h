@@ -13,5 +13,7 @@
 
 void uint322float(uint32_t in, float *out);
 void float2uint32(float in, uint32_t *out);
+// a float as the rules hold it (27 bits: 18 bits of mantissa)
+float float32to27(float f);
 
 #endif

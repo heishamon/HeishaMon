@@ -20,6 +20,8 @@
 #include "src/common/uint32float.h"
 #include "src/common/timerqueue.h"
 #include "src/common/progmem.h"
+#include "src/common/exposed.h"
+#include "src/common/number.h"
 #include "src/rules/rules.h"
 
 #include "dallas.h"
@@ -33,6 +35,7 @@
 
 bool send_command(byte* command, int length);
 void publishRuleExecution(const char *name, uint32_t id, int result, uint32_t duration, bool nested);
+bool mqttPublishRulesValue(const char *name, const char *value);
 #ifdef ESP32
 extern QueueHandle_t pcbQueue;
 #endif
@@ -70,6 +73,7 @@ typedef struct array_t {
     const char *s;
   } val;
   uint8_t type;
+  uint8_t changed; // !name only: value not yet published (fits the padding, entry stays 12 bytes)
 } array_t;
 
 typedef struct varstack_t {
@@ -137,7 +141,7 @@ static int8_t is_variable(char *text, uint16_t size) {
        (size == strlen_P(PSTR("s0#watthourtotal_2")) && strncmp_P(&text[3], PSTR("watthourtotal_"), 14) == 0)) {
         return size;
     }
-  } else if(text[0] == '$' || text[0] == '#' || text[0] == '@' || text[0] == '%' || text[0] == '?') {
+  } else if(text[0] == '$' || text[0] == '#' || text[0] == '!' || text[0] == '@' || text[0] == '%' || text[0] == '?') {
     while(isalnum(text[i])) {
       i++;
     }
@@ -386,37 +390,6 @@ static int8_t event_cb(struct rules_t *obj, char *name) {
   return 1;
 }
 
-static int8_t check_is_number(const char *str) {
-  uint16_t pos = 0, nrdot = 0;
-  size_t len = strlen(str);
-
-  if (len == 0) {
-    return -1;  // Empty string is not a number.
-  }
-
-  // Check the first character (optional '-' or a digit).
-  if (str[0] != '-' && !isdigit((unsigned char)str[0])) {
-    return -1;
-  }
-
-  // Traverse the rest of the string.
-  for (pos = 1; pos < len; pos++) {
-    char current = str[pos];
-
-    if (current == '.') {
-      nrdot++;
-      if (nrdot > 1) {
-        return -1;  // More than one dot.
-      }
-    } else if (!isdigit((unsigned char)current)) {
-      return -1;  // Non-digit, non-dot character.
-    }
-  }
-
-  // Valid number if all checks pass.
-  return 0;
-}
-
 static int8_t vm_value_get(struct rules_t *obj) {
   int16_t x = 0;
 
@@ -584,7 +557,7 @@ static int8_t vm_value_get(struct rules_t *obj) {
     struct array_t *array = NULL;
     if(key[0] == '$') {
       table = (struct varstack_t *)obj->userdata;
-    } else if(key[0] == '#') {
+    } else if(key[0] == '#' || key[0] == '!') {
       table = &global_varstack;
     }
     if(table == NULL) {
@@ -745,7 +718,7 @@ static int8_t vm_value_set(struct rules_t *obj) {
         memset(table, 0, sizeof(struct varstack_t));
         obj->userdata = table;
       }
-    } else if(key[0] == '#') {
+    } else if(key[0] == '#' || key[0] == '!') {
       table = (struct varstack_t *)&global_varstack;
     }
 
@@ -768,6 +741,14 @@ static int8_t vm_value_set(struct rules_t *obj) {
     }
 
     array->key = key;
+
+    if(key[0] == '!' && array->changed == 0) {
+      array->changed = exposed_changed(array->type, array->val.i, array->val.f, array->type == VCHAR ? array->val.s : NULL,
+                                       type,
+                                       type == VINTEGER ? rules_tointeger(-1) : 0,
+                                       type == VFLOAT ? rules_tofloat(-1) : 0,
+                                       type == VCHAR ? rules_tostring(-1) : NULL);
+    }
 
     switch(type) {
       case VINTEGER: {
@@ -809,6 +790,82 @@ static int8_t vm_value_set(struct rules_t *obj) {
     }
   }
   return 0;
+}
+
+void rules_mark_exposed(void) {
+  uint16_t x = 0;
+  for(x=0;x<global_varstack.nr;x++) {
+    if(global_varstack.array[x].key[0] == '!') {
+      global_varstack.array[x].changed = 1;
+    }
+  }
+}
+
+void rules_publish_exposed(void) {
+  uint16_t x = 0;
+  if(parsing) {
+    return;
+  }
+  for(x=0;x<global_varstack.nr;x++) {
+    struct array_t *array = &global_varstack.array[x];
+    if(array->key[0] != '!' || array->changed == 0) {
+      continue;
+    }
+    char value[64];
+    if(exposed_format(array->type, array->val.i, array->val.f, array->type == VCHAR ? array->val.s : NULL, value, sizeof(value)) < 0) {
+      // too long: the old retained value stays (NULL publishes an empty payload, which clears it)
+      logprintf_P(F("rules: !%s not published, text too long"), &array->key[1]);
+      array->changed = 0;
+      continue;
+    }
+    if(!mqttPublishRulesValue(&array->key[1], value)) {
+      return; // not connected or no room in the send buffer: try again next loop
+    }
+    array->changed = 0;
+  }
+}
+
+int8_t rules_set_exposed(const char *name, const char *payload) {
+  uint16_t x = 0;
+  if(parsing || nrrules == 0) {
+    return -1;
+  }
+  for(x=0;x<global_varstack.nr;x++) {
+    struct array_t *array = &global_varstack.array[x];
+    if(array->key[0] != '!' || strcmp(&array->key[1], name) != 0) {
+      continue;
+    }
+    if(array->type == VCHAR) {
+      // replacing a string would need the rules engine's reference counting, only safe inside a rule run
+      logprintf_P(F("rules: !%s holds text, not set from MQTT"), name);
+      return -1;
+    }
+    int i = 0;
+    float f = 0;
+    uint8_t type = exposed_parse(payload, &i, &f);
+    if(type == VINTEGER) {
+      array->val.i = i;
+    } else if(type == VFLOAT) {
+      array->val.f = f;
+    } else if(type == VNULL) {
+      array->val.n = NULL; // an empty message
+    } else {
+      logprintf_P(F("rules: !%s not set from MQTT, invalid number '%s'"), name, payload);
+      return -1;
+    }
+    array->type = type;
+    array->changed = 1; // publish it back as confirmation
+    logprintf_P(F("rules: !%s set to %s from MQTT"), name, type == VNULL ? "NULL" : payload);
+    return 0;
+  }
+  logprintf_P(F("rules: !%s not set from MQTT, no such variable"), name);
+  return -1;
+}
+
+// the globals' keys point into the rules: free them together with the rules
+static void rules_free_globals(void) {
+  FREE(global_varstack.array);
+  global_varstack.nr = 0;
 }
 
 static void rules_free_stack(void) {
@@ -977,12 +1034,7 @@ int rules_parse(char *file) {
     if(nrrules > 0) {
       rules_free_stack();
       rules_gc(&rules, &nrrules);
-
-      struct varstack_t *table = (struct varstack_t *)&global_varstack;
-      if(table->array != NULL) {
-        FREE(table->array);
-      }
-      table->nr = 0;
+      rules_free_globals();
     }
     memset(mempool, 0, MEMPOOL_SIZE);
 
@@ -1031,11 +1083,7 @@ int rules_parse(char *file) {
       FREE(node);
     }
 
-    struct varstack_t *table = (struct varstack_t *)&global_varstack;
-    if(table->array != NULL) {
-      FREE(table->array);
-    }
-    table->nr = 0;
+    rules_free_globals();
 
     if(ret == -1) {
       if(nrrules > 0) {
@@ -1118,6 +1166,7 @@ void rules_deinitialize() {
       rules_gc(&rules, &nrrules);
 	  rules_free_stack();
     }
+    rules_free_globals();
 
 
     // set this to NULL so a new initialize can start if necessary. 
