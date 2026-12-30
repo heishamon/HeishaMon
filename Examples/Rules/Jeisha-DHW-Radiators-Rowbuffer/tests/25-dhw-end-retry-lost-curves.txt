@@ -1,0 +1,47 @@
+# The curves command after DHW is lost: timer=26 sends it again.
+# Real case 29.12.2026: timer=22 ran 240 s after the valve flip, the command
+# got no answer (serial read timeout) and the holding curve 51/51 stayed.
+time 14 5
+silent Heatpump_State 1
+silent Operating_Mode_State 0
+silent ThreeWay_Valve_State 1
+silent Defrosting_State 0
+silent Max_Pump_Duty 170
+silent DHW_Temp 45
+silent DHW_Target_Temp 45
+silent DHW_Heat_Delta -12
+silent Room_Thermostat_Temp 21
+silent Outside_Temp 5
+silent Heating_Off_Outdoor_Temp 14
+silent Z1_Heat_Curve_Target_Low_Temp 51
+silent Z1_Heat_Curve_Target_High_Temp 51
+boot
+expectcmd SetMaxPumpDuty 108
+expectcmd SetPump 0
+note let the one-shot boot check pass first
+adv 45
+set ThreeWay_Valve_State 0
+adv 240
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+adv 30
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 0
+adv 30
+expectcmd SetOperationMode 0
+expectcmd SetHeatpump 1
+note read-back still shows the holding curve: retry 45 s after timer=26
+adv 14
+expectnone
+adv 1
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+note lost again: next retry
+adv 75
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+note the pump accepts it now: no further command
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+adv 300
+expectnone
