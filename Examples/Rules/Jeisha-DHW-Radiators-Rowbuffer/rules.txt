@@ -42,7 +42,9 @@ on timer=10 then
    if @Operating_Mode_State < 3 && #dhwStarted == 0 then
       #stateBeforeDHW = @Heatpump_State;
       #opModeBeforeDHW = @Operating_Mode_State;
-      #maxPumpDutyBeforeDHW = @Max_Pump_Duty;
+      if #smartPauseLock == 0 then
+         #maxPumpDutyBeforeDHW = @Max_Pump_Duty;
+      end
       if @DHW_Temp < 20 then
          dhw_start();
       end
@@ -51,6 +53,7 @@ on timer=10 then
       $hour = %hour;
       if $hour == 8 then
          if @Outside_Temp < 12 then
+            #maxPumpDutyBeforeDHW = #maxPumpDutyPower;
             @SetMaxPumpDuty = #maxPumpDutyPower;
          end
          if @Operating_Mode_State == 0 && #offAtNight == 2 && @Heatpump_State == 0 then
@@ -72,6 +75,7 @@ on timer=10 then
             @SetHeatpump = 0;
          end
       elseif $hour == 19 then
+         #maxPumpDutyBeforeDHW = #maxPumpDutyQuiet;
          @SetMaxPumpDuty = #maxPumpDutyQuiet;
          if @Operating_Mode_State == 0 && #offAtNight == 2 && @Heatpump_State == 1 then
             @SetHeatpump = 0;
@@ -190,6 +194,9 @@ on timer=24 then
    @SetHeatpump = #stateBeforeDHW;
 end
 on timer=25 then
+   if @ThreeWay_Valve_State == 0 && @Max_Pump_Duty != #maxPumpDutyBeforeDHW then
+      @SetMaxPumpDuty = #maxPumpDutyBeforeDHW;
+   end
    #smartPauseLock = 0;
    smart_pause();
 end
