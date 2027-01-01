@@ -377,7 +377,7 @@ Tähän päivään asti emme tiedä, miten lämpöpumpulle lähetetyt komennot k
 Softa tukee myös DS18B20 1-wire lämpötilasensoreita. Kunnollinen 1-wire sensori (sis. 4,7 kOhm pull-up vastuksen) liitettynä GPIO4-liitäntään luetaan joka konfiguroiduin sekunnein (vähintään 5) ja tieto palautetaan 'panasonic_heat_pump/1wire/"sensor-hex-address"' aiheessa. Valmiissa piirilevyissä tämä 4,7 kOhm vastus on jo asennettu.
 
 ## Suuren piirilevyn releohjaus
-Uudempi, suuri heishamon sisältää kaksi sisäänrakennettua relettä, joita voidaan kytkeä päälle ja pois MQTT-komennoilla. Releitä voidaan käyttää minkä tahansa kontaktikytkennän, jopa 230V verkkojännitteen (max 5A) kytkemiseen. Releen ohjaamiseksi lähetä arvo 1 tai 0 MQTT-aiheeseen "panasonic_heat_pump/gpio/relay/one" releelle yksi tai "panasonic_heat_pump/gpio/relay/two" releelle kaksi.
+Uudempi, suuri heishamon sisältää kaksi sisäänrakennettua relettä, joita voidaan kytkeä päälle ja pois MQTT-komennoilla. Releitä saa käyttää vain enintään 24V DC:n jännitteen kytkemiseen. Älä koskaan kytke verkkojännitettä releisiin. Releen ohjaamiseksi lähetä arvo 1 tai 0 MQTT-aiheeseen "panasonic_heat_pump/gpio/relay/one" releelle yksi tai "panasonic_heat_pump/gpio/relay/two" releelle kaksi.
 
 ## Käyttäjän konfiguroitavat ylimääräiset GPIO:t
 Kiinteiden relepinnien lisäksi HeishaMon tarjoaa joukon käyttäjän konfiguroitavia GPIO-pinnejä, jotka voidaan itsenäisesti asettaa Tulo (pull-up), Tulo tai Lähtö -tilaan asetusten web-valikon kautta.
