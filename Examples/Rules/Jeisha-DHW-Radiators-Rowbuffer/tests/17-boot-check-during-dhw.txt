@@ -21,7 +21,7 @@ silent Z1_Heat_Request_Temp 5
 silent Heat_Power_Consumption 0
 silent DHW_Power_Consumption 1000
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 adv 45
 silent DHW_Temp 47

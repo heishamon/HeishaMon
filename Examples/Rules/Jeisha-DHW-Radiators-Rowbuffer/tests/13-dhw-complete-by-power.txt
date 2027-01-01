@@ -7,7 +7,7 @@ silent DHW_Target_Temp 48
 silent Main_Outlet_Temp 40
 silent Main_Target_Temp 45
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 set DHW_Power_Consumption 0
 adv 5

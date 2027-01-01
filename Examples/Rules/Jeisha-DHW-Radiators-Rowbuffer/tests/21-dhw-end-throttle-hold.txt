@@ -8,7 +8,7 @@ time 13 44
 silent Heatpump_State 1
 silent ThreeWay_Valve_State 1
 silent Operating_Mode_State 0
-silent Max_Pump_Duty 112
+silent Max_Pump_Duty 108
 silent DHW_Temp 47
 silent DHW_Target_Temp 46
 silent DHW_Heat_Delta -8
@@ -23,7 +23,7 @@ silent Main_Inlet_Temp 45
 silent Z1_Heat_Request_Temp 0
 silent Quiet_Mode_Level 0
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 adv 45
 expectnone
@@ -53,7 +53,7 @@ set Main_Outlet_Temp 35
 set Main_Inlet_Temp 32
 expectnone
 adv 30
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 note hold released by timer=26: throttle() controls the heat request again
 set Main_Outlet_Temp 34.5

@@ -12,7 +12,7 @@ silent Room_Thermostat_Temp 21
 silent Main_Target_Temp 36
 silent Z1_Heat_Request_Temp 0
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 set Main_Outlet_Temp 38
 expectcmd SetZ1HeatRequestTemperature 1

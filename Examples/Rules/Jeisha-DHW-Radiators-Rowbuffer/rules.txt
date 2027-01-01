@@ -1,5 +1,5 @@
 on System#Boot then
-   #maxPumpDutyQuiet = 112;
+   #maxPumpDutyQuiet = 108;
    #maxPumpDutyPower = 170;
    #maxPumpDutyBeforeDHW = #maxPumpDutyQuiet;
    @SetMaxPumpDuty = #maxPumpDutyQuiet;
@@ -42,7 +42,9 @@ on timer=10 then
    if @Operating_Mode_State < 3 && #dhwStarted == 0 then
       #stateBeforeDHW = @Heatpump_State;
       #opModeBeforeDHW = @Operating_Mode_State;
-      #maxPumpDutyBeforeDHW = @Max_Pump_Duty;
+      if #smartPauseLock == 0 then
+         #maxPumpDutyBeforeDHW = @Max_Pump_Duty;
+      end
       if @DHW_Temp < 20 then
          dhw_start();
       end
@@ -51,6 +53,7 @@ on timer=10 then
       $hour = %hour;
       if $hour == 8 then
          if @Outside_Temp < 12 then
+            #maxPumpDutyBeforeDHW = #maxPumpDutyPower;
             @SetMaxPumpDuty = #maxPumpDutyPower;
          end
          if @Operating_Mode_State == 0 && #offAtNight == 2 && @Heatpump_State == 0 then
@@ -64,7 +67,7 @@ on timer=10 then
          #offAtNight = 1;
          @SetHeatpump = 1;
       elseif $hour == 18 && #offAtNight == 1 && @Heatpump_State == 1 then
-         if @Operating_Mode_State == 0 && @Room_Thermostat_Temp > 21 && @Outside_Temp > 8 then
+         if @Operating_Mode_State == 0 && @Room_Thermostat_Temp > 22 && @Outside_Temp > 9 then
             #offAtNight = 2;
          end
          if @Operating_Mode_State == 1 then
@@ -72,6 +75,7 @@ on timer=10 then
             @SetHeatpump = 0;
          end
       elseif $hour == 19 then
+         #maxPumpDutyBeforeDHW = #maxPumpDutyQuiet;
          @SetMaxPumpDuty = #maxPumpDutyQuiet;
          if @Operating_Mode_State == 0 && #offAtNight == 2 && @Heatpump_State == 1 then
             @SetHeatpump = 0;
@@ -84,13 +88,16 @@ on timer=10 then
          dhw_start();
       end
    end
+   if isset(@Heatpump_State) && isset(@Operating_Mode_State) && isset(@ThreeWay_Valve_State) && isset(@Main_Outlet_Temp) && isset(@Main_Target_Temp) && isset(@Z1_Heat_Request_Temp) && isset(@Z1_Cool_Request_Temp) && isset(@Quiet_Mode_Level) && isset(@Outside_Temp) && isset(@Room_Thermostat_Temp) then
+      throttle();
+   end
 end
 on dhw_start then
    #dhwStarted = 1;
    #smartPauseLock = 1;
    setTimer(25, 0);
    @SetHeatpump = 1;
-   if @Eva_Outlet_Temp <= 0 then
+   if @Eva_Outlet_Temp <= -2 then
       @SetForceDefrost = 1;
       setTimer(20, 540);
    else
@@ -137,8 +144,11 @@ on @ThreeWay_Valve_State then
          if @DHW_Target_Temp != $newDHWTarget then
             @SetDHWTemp = $newDHWTarget;
          end
-         #targetLowBeforeDHW = @Z1_Heat_Curve_Target_Low_Temp;
-         #targetHighBeforeDHW = @Z1_Heat_Curve_Target_High_Temp;
+         setTimer(22, 0);
+         if @Z1_Heat_Curve_Target_High_Temp != @Z1_Heat_Curve_Target_Low_Temp || @Z1_Heat_Curve_Target_Low_Temp <= #targetHighBeforeDHW then
+            #targetLowBeforeDHW = @Z1_Heat_Curve_Target_Low_Temp;
+            #targetHighBeforeDHW = @Z1_Heat_Curve_Target_High_Temp;
+         end
          setCurves(@DHW_Target_Temp + 6, @DHW_Target_Temp + 6);
          setTimer(20, 30);
          setTimer(21, 60);
@@ -169,6 +179,9 @@ on timer=22 then
 end
 on timer=26 then
    #throttleHold = 0;
+   if @ThreeWay_Valve_State == 0 && @Z1_Heat_Curve_Target_High_Temp == @Z1_Heat_Curve_Target_Low_Temp && @Z1_Heat_Curve_Target_Low_Temp > #targetHighBeforeDHW then
+      setTimer(22, 45);
+   end
 end
 on timer=23 then
    @SetMaxPumpDuty = #maxPumpDutyBeforeDHW;
@@ -181,6 +194,9 @@ on timer=24 then
    @SetHeatpump = #stateBeforeDHW;
 end
 on timer=25 then
+   if @ThreeWay_Valve_State == 0 && @Max_Pump_Duty != #maxPumpDutyBeforeDHW then
+      @SetMaxPumpDuty = #maxPumpDutyBeforeDHW;
+   end
    #smartPauseLock = 0;
    smart_pause();
 end

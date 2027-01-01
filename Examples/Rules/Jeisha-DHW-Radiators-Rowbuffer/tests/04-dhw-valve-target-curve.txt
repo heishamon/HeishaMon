@@ -3,7 +3,7 @@
 time 13 5
 silent Heatpump_State 1
 silent Operating_Mode_State 0
-silent Max_Pump_Duty 112
+silent Max_Pump_Duty 108
 silent Outside_Temp 10
 silent Heating_Off_Outdoor_Temp 16
 silent DHW_Target_Temp 48
@@ -13,7 +13,7 @@ silent Z1_Heat_Curve_Target_Low_Temp 31
 silent Z1_Heat_Curve_Target_High_Temp 40
 silent DHW_Temp 45
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 set ThreeWay_Valve_State 1
 expectcmd SetDHWTemp 46

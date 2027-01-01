@@ -7,7 +7,7 @@ silent Quiet_Mode_Level 1
 silent Z1_Cool_Request_Temp 0
 silent Main_Target_Temp 15
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 set Main_Outlet_Temp 12
 expectcmd SetZ1CoolRequestTemperature -2

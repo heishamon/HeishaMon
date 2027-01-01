@@ -1,0 +1,66 @@
+# A DHW run that starts while a leftover holding curve is active must not
+# take it as the normal curve, and must cancel a pending curve restore.
+# Real case 30.12.2026: 51/51 was snapshot and "restored" after DHW.
+time 14 5
+silent Heatpump_State 1
+silent Operating_Mode_State 0
+silent ThreeWay_Valve_State 0
+silent Defrosting_State 0
+silent Max_Pump_Duty 170
+silent DHW_Temp 45
+silent DHW_Target_Temp 45
+silent DHW_Heat_Delta -12
+silent Room_Thermostat_Temp 21
+silent Outside_Temp 5
+silent Heating_Off_Outdoor_Temp 14
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+boot
+expectcmd SetMaxPumpDuty 108
+expectcmd SetPump 0
+note let the one-shot boot check pass, then a holding curve is left over
+adv 45
+silent Z1_Heat_Curve_Target_Low_Temp 51
+silent Z1_Heat_Curve_Target_High_Temp 51
+set ThreeWay_Valve_State 1
+expectcmd SetCurves {zone1:{heat:{target:{high:51,low:51}}}}
+adv 60
+expectcmd SetOperationMode 4
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 1
+note DHW ends: the normal curve 40/31 is restored, not 51/51
+set ThreeWay_Valve_State 0
+adv 240
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+adv 30
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 0
+adv 30
+expectcmd SetOperationMode 0
+expectcmd SetHeatpump 1
+note command lost, retry pending; a new DHW run starts and cancels it
+adv 10
+set ThreeWay_Valve_State 1
+expectcmd SetCurves {zone1:{heat:{target:{high:51,low:51}}}}
+adv 60
+expectcmd SetOperationMode 4
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 1
+adv 60
+expectnone
+note DHW ends again: still the normal curve
+set ThreeWay_Valve_State 0
+adv 240
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+adv 30
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 0
+adv 30
+expectcmd SetOperationMode 0
+expectcmd SetHeatpump 1
+adv 300
+expectnone

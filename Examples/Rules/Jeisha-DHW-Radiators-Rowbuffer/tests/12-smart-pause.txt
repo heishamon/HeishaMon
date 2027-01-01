@@ -9,7 +9,7 @@ silent ThreeWay_Valve_State 0
 silent Z1_Heat_Curve_Target_Low_Temp 31
 silent Z1_Heat_Curve_Target_High_Temp 40
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 set Heat_Power_Consumption 0
 expectcmd SetHeatpump 0

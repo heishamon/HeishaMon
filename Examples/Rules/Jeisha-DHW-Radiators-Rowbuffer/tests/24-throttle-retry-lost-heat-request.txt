@@ -1,0 +1,46 @@
+# Lost heat request command is sent again by the master clock (timer=10).
+# Real case 14.12.2026: at 4-5 C outside the compressor ran at its minimum
+# frequency with the outlet 1 K above the target. The curve lowered the
+# target from 35 to 34 C, throttle() sent heat request 1, but the command
+# got no answer (serial read timeout) and was lost. Target, outlet and inlet
+# stayed constant, so no event called throttle() again, and the unit went
+# to thermo-off (outlet = target + 2 K) for 46 minutes.
+time 10 30
+silent Heatpump_State 1
+silent Operating_Mode_State 0
+silent ThreeWay_Valve_State 0
+silent Max_Pump_Duty 108
+silent DHW_Temp 37
+silent DHW_Target_Temp 45
+silent DHW_Heat_Delta -2
+silent Outside_Temp 5
+silent Heating_Off_Outdoor_Temp 14
+silent Room_Thermostat_Temp 21
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+silent Z1_Heat_Request_Temp 0
+silent Z1_Cool_Request_Temp 0
+silent Quiet_Mode_Level 3
+silent Main_Outlet_Temp 36
+silent Main_Inlet_Temp 32.5
+silent Main_Target_Temp 35
+boot
+expectcmd SetMaxPumpDuty 108
+expectcmd SetPump 0
+note outlet 1 K above target: timer=10 throttle() keeps heat request 0
+adv 60
+expectnone
+note curve lowers the target to 34 C: throttle() asks for heat request 1
+set Main_Target_Temp 34
+expectcmd SetZ1HeatRequestTemperature 1
+expectnone
+note the command is lost: no change of the read topics, no event
+adv 30
+expectcmd SetZ1HeatRequestTemperature 1
+expectnone
+note the pump accepts it now: target 34 + 1 = 35 C, no further command
+silent Z1_Heat_Request_Temp 1
+set Main_Target_Temp 35
+expectnone
+adv 60
+expectnone

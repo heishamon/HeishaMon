@@ -1,0 +1,57 @@
+# DHW runs across 19:00: the duty after DHW is the evening value (108), not the
+# daytime value (170) from the snapshot before DHW.
+time 18 50
+silent Heatpump_State 1
+silent Operating_Mode_State 0
+silent ThreeWay_Valve_State 0
+silent Defrosting_State 0
+silent Max_Pump_Duty 108
+silent DHW_Temp 47
+silent DHW_Target_Temp 45
+silent DHW_Heat_Delta -12
+silent Room_Thermostat_Temp 21
+silent Outside_Temp 5
+silent Heating_Off_Outdoor_Temp 14
+silent Main_Outlet_Temp 51
+silent Main_Target_Temp 51
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+boot
+expectcmd SetMaxPumpDuty 108
+expectcmd SetPump 0
+silent Max_Pump_Duty 170
+adv 45
+note DHW run: holding curve, DHW mode, pump duty 170
+set ThreeWay_Valve_State 1
+expectcmd SetCurves {zone1:{heat:{target:{high:51,low:51}}}}
+silent Z1_Heat_Curve_Target_Low_Temp 51
+silent Z1_Heat_Curve_Target_High_Temp 51
+adv 30
+expectcmd SetOperationMode 4
+silent Operating_Mode_State 4
+adv 30
+expectcmd SetMaxPumpDuty 170
+expectcmd SetPump 1
+silent Max_Pump_Duty 170
+note 19:00: timer=10 fires twice in minute 0
+adv 660
+expectcmd SetMaxPumpDuty 108
+expectcmd SetMaxPumpDuty 108
+silent Max_Pump_Duty 170
+set ThreeWay_Valve_State 0
+set DHW_Power_Consumption 0
+adv 1
+expectcmd SetOperationMode 0
+expectcmd SetHeatpump 1
+silent Operating_Mode_State 0
+adv 239
+expectcmd SetZ1HeatRequestTemperature 5
+expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
+silent Z1_Heat_Curve_Target_Low_Temp 31
+silent Z1_Heat_Curve_Target_High_Temp 40
+adv 30
+expectcmd SetMaxPumpDuty 108
+expectcmd SetPump 0
+silent Max_Pump_Duty 108
+adv 630
+expectnone

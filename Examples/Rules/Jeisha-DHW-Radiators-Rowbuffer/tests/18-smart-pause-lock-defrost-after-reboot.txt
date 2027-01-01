@@ -21,7 +21,7 @@ silent Z1_Heat_Request_Temp 5
 silent Heat_Power_Consumption 0
 silent DHW_Power_Consumption 1000
 boot
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 adv 45
 set Defrosting_State 1
@@ -34,6 +34,6 @@ adv 30
 expectcmd SetZ1HeatRequestTemperature 5
 expectcmd SetCurves {zone1:{heat:{target:{high:40,low:31}}}}
 adv 30
-expectcmd SetMaxPumpDuty 112
+expectcmd SetMaxPumpDuty 108
 expectcmd SetPump 0
 expectnone
