@@ -163,6 +163,73 @@ DESCRIPTION_CASES = [
     (149, 27, 0x5D, "Enabled, power consumption"),
 ]
 
+# Zone temperatures with the half degree in byte 119: (topic, {byte: raw}, value).
+# Byte 22 has the zone sensors, zone 2 in the high digit; 3 is the internal thermostat.
+ZONE_FRACTION_CASES = [
+    # L series, zone 1 on the internal thermostat, zone 2 off (packet in PR #640)
+    (56, {22: 0x13, 119: 0x11, 139: 0x94, 140: 0x00}, "20"),
+    (57, {22: 0x13, 119: 0x11, 139: 0x94, 140: 0x00}, "-128"),
+    (56, {22: 0x13, 119: 0x13, 139: 0x94, 140: 0x00}, "20.50"),
+    # Zone 2 on the internal thermostat, zone 1 on an external one (J series)
+    (57, {22: 0x32, 119: 0x0A, 139: 0xA5, 140: 0x99}, "25"),
+    (57, {22: 0x32, 119: 0x1A, 139: 0xA5, 140: 0x98}, "24.50"),
+    (56, {22: 0x32, 119: 0x1B, 139: 0xA5, 140: 0x98}, "37"),
+    # .25 and .75 are ignored until the zone has sent .00: 0x12 is constant on some pumps (PR #640)
+    (56, {22: 0x33, 119: 0x12, 139: 0x94, 140: 0x95}, "20"),
+    (57, {22: 0x33, 119: 0x12, 139: 0x94, 140: 0x95}, "21"),
+    (56, {22: 0x33, 119: 0x24, 139: 0x94, 140: 0x95}, "20"),
+    (57, {22: 0x33, 119: 0x24, 139: 0x94, 140: 0x95}, "21"),
+    # No temperature: stays -128
+    (56, {22: 0x33, 119: 0x1B, 139: 0x00, 140: 0x00}, "-128"),
+    (57, {22: 0x33, 119: 0x1B, 139: 0x00, 140: 0x00}, "-128"),
+    # Water, external thermostat and thermistor: no fraction
+    (56, {22: 0x31, 119: 0x1B, 139: 0xA5, 140: 0xA0}, "37"),
+    (57, {22: 0x13, 119: 0x1B, 139: 0xA5, 140: 0xA0}, "32"),
+    (57, {22: 0x23, 119: 0x1B, 139: 0xA5, 140: 0xA0}, "32"),
+    (56, {22: 0x34, 119: 0x1B, 139: 0xA5, 140: 0xA0}, "37"),
+    (57, {22: 0x43, 119: 0x1B, 139: 0xA5, 140: 0xA0}, "32"),
+    # Bits 7 and 8 don't belong to zone 2
+    (57, {22: 0x33, 119: 0xD9, 139: 0x94, 140: 0x95}, "21.50"),
+]
+
+# Packets in order, after a restart: (byte 22, byte 119, byte 139, byte 140, TOP56, TOP57,
+# number of topics published). Two packets in a row with .00 make a zone's .25 and .75 count.
+ZONE_FRACTION_SEQUENCE = [
+    (0x33, 0x12, 0x94, 0x95, "20", "21", None),  # constant 0x12
+    (0x33, 0x24, 0x94, 0x95, "20", "21", 0),  # .75 and .75: still ignored
+    (0x33, 0x1B, 0x94, 0x95, "20.50", "21.50", 2),  # .50 is used, but doesn't unlock
+    (0x33, 0x1B, 0x94, 0x95, "20.50", "21.50", 0),
+    (0x33, 0x2D, 0x94, 0x95, "20", "21", 2),  # code 5, not known, doesn't unlock
+    (0x33, 0x2D, 0x94, 0x95, "20", "21", 0),
+    (0x33, 0x12, 0x94, 0x95, "20", "21", 0),
+    (0x22, 0x09, 0x94, 0x95, "20", "21", None),  # .00 with external thermostats doesn't count
+    (0x22, 0x09, 0x94, 0x95, "20", "21", 0),
+    (0x44, 0x09, 0x94, 0x95, "20", "21", None),  # nor with thermistors
+    (0x44, 0x09, 0x94, 0x95, "20", "21", 0),
+    (0x33, 0x09, 0x00, 0x00, "-128", "-128", None),  # nor without a temperature
+    (0x33, 0x09, 0x00, 0x00, "-128", "-128", 0),
+    (0x33, 0x12, 0x94, 0x95, "20", "21", 2),
+    (0x33, 0x09, 0x94, 0x95, "20", "21", 0),  # a single .00 doesn't count
+    (0x33, 0x1B, 0x94, 0x95, "20.50", "21.50", 2),
+    (0x33, 0x12, 0x94, 0x95, "20", "21", 2),
+    (0x33, 0x0A, 0x94, 0x95, "20", "21", 0),  # two for zone 2, nothing to publish
+    (0x33, 0x0A, 0x94, 0x95, "20", "21", 0),
+    (0x33, 0x12, 0x94, 0x95, "20", "21.25", 1),  # zone 1 is still constant
+    (0x33, 0x1A, 0x94, 0x95, "20", "21.50", 1),
+    (0x33, 0x22, 0x94, 0x95, "20", "21.75", 1),
+    (0x33, 0x09, 0x94, 0x96, "20", "22", 1),  # two for zone 1
+    (0x33, 0x09, 0x94, 0x96, "20", "22", 0),
+    (0x33, 0x0C, 0x94, 0x96, "20.75", "22", 1),
+    (0x33, 0x0A, 0x94, 0x96, "20.25", "22", 1),
+    (0x33, 0x00, 0x94, 0x96, "20", "22", 1),  # codes that aren't known
+    (0x33, 0x2D, 0x94, 0x96, "20", "22", 0),
+    (0x33, 0x36, 0x94, 0x96, "20", "22", 0),
+    (0x33, 0x3F, 0x94, 0x96, "20", "22", 0),
+    (0x44, 0x12, 0x94, 0x96, "20", "22", None),  # thermistors
+    (0x33, 0x12, 0x94, 0x96, "20.25", "22.25", None),  # still unlocked after a sensor change
+    (0x33, 0x24, 0x00, 0x00, "-128", "-128", None),
+]
+
 
 def main():
     header = (ROOT / "HeishaMon/decode.h").read_text()
@@ -225,6 +292,30 @@ def main():
   assert(getBit7and8(0).toInt() == -1);
 """
     )
+    for topic, raws, expected in ZONE_FRACTION_CASES:
+        assignments = " ".join(f"data[{at}] = {raw};" for at, raw in raws.items())
+        checks.append(
+            f"""
+  memset(data, 0x55, sizeof(data));
+  {assignments}
+  assert(std::string(getDataValue(data, {topic}).c_str()) == "{expected}");
+"""
+        )
+    checks.append("  memset(data, 0x55, sizeof(data));\n")
+    for sensors, code, zone1, zone2, top56, top57, published in ZONE_FRACTION_SEQUENCE:
+        count_check = (
+            "" if published is None else f"assert(client.messages.size() == {published});"
+        )
+        checks.append(
+            f"""
+  data[22] = {sensors}; data[119] = {code}; data[139] = {zone1}; data[140] = {zone2};
+  client.messages.clear();
+  decode_heatpump_data(data, previous, client, log_message, base, 60);
+  assert(std::string(getDataValue(previous, 56).c_str()) == "{top56}");
+  assert(std::string(getDataValue(previous, 57).c_str()) == "{top57}");
+  {count_check}
+"""
+        )
     for topic, address, raw, description in DESCRIPTION_CASES:
         checks.append(
             f"""
@@ -300,7 +391,7 @@ int main() {
         )
         subprocess.run([str(binary)], check=True)
     print(
-        f"PASS: {len(CASES)} decoder/MQTT cases, tables, documentation and boundaries"
+        f"PASS: {len(CASES) + len(ZONE_FRACTION_CASES) + len(ZONE_FRACTION_SEQUENCE)} decoder/MQTT cases, tables, documentation and boundaries"
     )
 
 

@@ -216,6 +216,41 @@ void resetlastalldatatime() {
   lastalloptdatatime = 0;
 }
 
+// Zones that have sent the code for .00 in byte 119 since the last restart, one bit per zone.
+static byte zoneFractionSeen = 0;
+
+// Code of the fraction in byte 119 for zone 1 (zone = 0) or zone 2 (zone = 1). It only belongs to
+// the zone temperature when the zone's sensor (byte 22) is the internal thermostat, otherwise 0.
+static byte getZoneFraction(char* data, byte zone) {
+  byte sensor = (data[22] >> (4 * zone)) & 0b1111;
+  if ((sensor != 3) || (data[139 + zone] == 0)) {
+    return 0;
+  }
+  return (data[119] >> (3 * zone)) & 0b111;
+}
+
+// Some H series pumps always send the code for .25. A real fraction also passes .00, so .25 and
+// .75 only count after two packets in a row with .00.
+static void checkZoneFractions(char* data, char* previousData) {
+  for (byte zone = 0; zone < 2; zone++) {
+    if ((getZoneFraction(data, zone) == 1) && (getZoneFraction(previousData, zone) == 1)) {
+      zoneFractionSeen |= (1 << zone);
+    }
+  }
+}
+
+static String getZoneTemp(char* data, byte zone) {
+  String value = getIntMinus128(data[139 + zone]);
+  byte fraction = getZoneFraction(data, zone);
+  if (fraction == 3) {
+    value = value + ".50";
+  } else if ((zoneFractionSeen >> zone) & 1) {
+    if (fraction == 2) value = value + ".25";
+    if (fraction == 4) value = value + ".75";
+  }
+  return value;
+}
+
 String getDataValue(char* data, unsigned int Topic_Number) {
   String Topic_Value;
   byte Input_Byte;
@@ -274,6 +309,12 @@ String getDataValue(char* data, unsigned int Topic_Number) {
       break;
     case 12:
       Topic_Value = String(word(data[180], data[179]) - 1);
+      break;
+    case 56:
+      Topic_Value = getZoneTemp(data, 0);
+      break;
+    case 57:
+      Topic_Value = getZoneTemp(data, 1);
       break;
     case 90:
       Topic_Value = String(word(data[186], data[185]) - 1);
@@ -390,6 +431,8 @@ void decode_heatpump_data(char* data, char* actData, PubSubClient &mqtt_client, 
       mqtt_client.publish(mqtt_topic, Topic_Value.c_str(), MQTT_RETAIN_VALUES);
     }
   }
+  // after the comparison above, so that the old and the new data are decoded in the same way
+  checkZoneFractions(data, actData);
   memcpy(actData, data, DATASIZE);
   for (unsigned int Topic_Number = 0 ; Topic_Number < NUMBER_OF_TOPICS ; Topic_Number++) {
     if(updateTopic[Topic_Number]) {

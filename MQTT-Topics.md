@@ -101,8 +101,8 @@ TOP52 | main/Defrost_Temp | Defrost temperature (°C)
 TOP53 | main/Eva_Outlet_Temp | Eva Outlet temperature (°C)
 TOP54 | main/Bypass_Outlet_Temp | Bypass Outlet temperature (°C)
 TOP55 | main/Ipm_Temp | Ipm temperature (°C)
-TOP56 | main/Z1_Temp | Zone1: Actual Temperature (°C) 
-TOP57 | main/Z2_Temp | Zone2: Actual Temperature (°C) 
+TOP56 | main/Z1_Temp | Zone1: Actual Temperature (°C), with fractions when the zone sensor (TOP111) is the internal thermostat
+TOP57 | main/Z2_Temp | Zone2: Actual Temperature (°C), with fractions when the zone sensor (TOP112) is the internal thermostat
 TOP58 | main/DHW_Heater_State | When enabled, backup/booster heater can be used for DHW heating (0=disabled, 1=enabled)
 TOP59 | main/Room_Heater_State | When enabled, backup heater can be used for room heating (0=disabled, 1=enabled)
 TOP60 | main/Internal_Heater_State | Internal backup heater state (0=inactive, 1=active)
