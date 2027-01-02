@@ -105,6 +105,7 @@ Assuming that bytes from #129 to #138 are unique for each model of Aquarea heat 
 |98 | E2 CF 0B 82 05 12 D0 0B 91 05 | WH-SQC09H3E8 | WH-UQ09HE8 | KIT-WQC09H3E8 | 9 | 3ph | T-CAP - Super Quiet |
 |99 | E2 CF 0C 74 09 12 D0 0B 91 05 | WH-ADC0916H9E8 | WH-UQ09HE8 | KIT-AQC9HE8 | 9 | 3ph | T-CAP - All-In-One |
 |100 | E2 D5 0D 99 94 02 D6 0F 66 95 | WH-ADC0309K3E5 | WH-UDZ05KE5 | KIT-ADC05K3E5 | 5 | 1ph | HP - All-In-One K-series |
+|101 | 12 D7 03 18 21 39 94 0F 84 10 | WH-CME8 | WH-WXG12ME8 | Monoblock | 12 | 3ph | T-CAP - M-series |
 All bytes are used for Heat Pump model identification in the code.
 
 Note: These are the heat pump types that users have verified and reported back the model. HeishaMon should work with all H,J and M generation Aquarea heat pumps.
